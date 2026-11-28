@@ -103,17 +103,24 @@ export default function NewMockTrialPage() {
             other_info: custom.other_info.trim() || null,
           };
 
-    const { data, error } = await supabase
+    // Save without reading the row back in the same request: Postgres checks the read rule before the
+    // new row is visible, which would cancel the save. Read it back afterwards instead.
+    const id = crypto.randomUUID();
+    const { error } = await supabase
       .from("mock_trials")
-      .insert({ ...row, creator_id: user.id, scheduled_at: when.toISOString() })
-      .select("id, invite_code, title, scheduled_at")
-      .single();
-    setSaving(false);
-    if (error || !data) {
+      .insert({ ...row, id, creator_id: user.id, scheduled_at: when.toISOString() });
+    if (error) {
+      setSaving(false);
       console.error("Create trial failed:", error);
-      return setError("The trial couldn't be created. (If this keeps happening, the mock trial database update may not have been run yet.)");
+      return setError(`The trial couldn't be created: ${error.message}`);
     }
-    setCreated({ id: data.id, code: data.invite_code, title: data.title, scheduledAt: data.scheduled_at });
+    const { data, error: readError } = await supabase.rpc("get_mock_trial", { p_trial: id });
+    setSaving(false);
+    if (readError || !data?.invite_code) {
+      console.error("Reading new trial failed:", readError);
+      return setError("The trial was saved, but its invite link couldn't be loaded. Open it from Mock trials.");
+    }
+    setCreated({ id, code: data.invite_code, title: data.title, scheduledAt: data.scheduled_at });
   }
 
   /* ── Created: share the invite ───────────────────── */

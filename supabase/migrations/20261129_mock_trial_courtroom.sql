@@ -68,3 +68,10 @@ begin
     alter publication supabase_realtime add table public.mock_trial_exhibits;
   end if;
 end $$;
+
+-- ─── Fix: creators can always read their own trial ──────────
+-- The old rule only went through is_trial_participant(), which can't see a row that is still being
+-- inserted, so "create and read back" failed. Checking creator_id directly works on the new row.
+drop policy if exists "mock_trials_select_participant" on public.mock_trials;
+create policy "mock_trials_select_participant" on public.mock_trials for select to authenticated
+  using (creator_id = auth.uid() or public.is_trial_participant(id));
