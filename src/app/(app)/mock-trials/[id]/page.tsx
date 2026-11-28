@@ -186,19 +186,28 @@ export default function MockTrialLobbyPage() {
           )}
         </div>
 
-        {/* Courtroom (live audio arrives in the next phase) */}
-        <div className="rounded-2xl border border-dashed border-outline-variant/40 p-5 mb-10 flex items-center gap-4">
+        {/* Live courtroom */}
+        <div className="rounded-2xl border border-primary/30 bg-primary/5 p-5 mb-10 flex flex-wrap items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
             <Mic className="w-6 h-6" />
           </div>
-          <div>
-            <p className="font-bold">Live courtroom</p>
+          <div className="flex-1 min-w-[12rem]">
+            <p className="font-bold">Live courtroom (audio)</p>
             <p className="text-sm text-on-surface-variant">
-              {timing.started
-                ? "The live audio courtroom opens here. It's being built in the next update."
-                : `The live audio courtroom opens here at the start time, in ${formatCountdown(timing.start - now)}.`}
+              {trial.status === "ended"
+                ? "This trial has ended."
+                : timing.started
+                ? "The hearing is under way. Enter to listen and take part."
+                : `Starts in ${formatCountdown(timing.start - now)}. You can enter early to test your microphone.`}
             </p>
           </div>
+          {trial.my_seat && trial.status !== "ended" ? (
+            <Link href={`/mock-trials/${trial.id}/court`} className="px-5 py-3 rounded-xl bg-primary text-on-primary font-bold text-sm">
+              Enter the courtroom
+            </Link>
+          ) : !trial.my_seat ? (
+            <span className="text-sm text-on-surface-variant">Pick a seat (or join the audience) to enter.</span>
+          ) : null}
         </div>
 
         {/* Seat map */}

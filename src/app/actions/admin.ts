@@ -3,7 +3,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
-import { NOTE_FOLDERS, folderTag } from "@/lib/noteFolders";
+import { NOTE_FOLDERS, folderTag, isNoteTag } from "@/lib/noteFolders";
+import { TEMPLATE_FOLDERS } from "@/lib/templateFolders";
 import { ADMIN_COOKIE, ADMIN_SESSION_SECONDS, createAdminToken, verifyAdminToken } from "@/lib/adminSession";
 
 async function isAdmin(): Promise<boolean> {
@@ -175,7 +176,10 @@ export async function universalUploadAction(formData: FormData): Promise<UploadA
     } else if (category === "Templates") {
       const summary = (formData.get("summary") as string)?.trim() || "";
       const coreContent = (formData.get("core_content") as string)?.trim() || "";
-      const courseTag = (formData.get("course_tag") as string)?.trim() || "General";
+      const courseTag = (formData.get("course_tag") as string)?.trim() || "";
+      if (!(TEMPLATE_FOLDERS as readonly string[]).includes(courseTag)) {
+        return { success: false, error: "Choose a folder for this template: Filing, Contracts or Ethics." };
+      }
       const customSlug = (formData.get("slug") as string)?.trim();
       const slug = customSlug || title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -423,5 +427,54 @@ export async function reviewContributionAction(formData: FormData): Promise<Uplo
     return { success: true, message: `"${title}" published to the ${folder.name} folder.` };
   } catch (err: unknown) {
     return { success: false, error: err instanceof Error ? err.message : "Review failed." };
+  }
+}
+
+// -------------------------------------------------------------
+// 5. Manage templates (move between folders, rename, delete)
+// -------------------------------------------------------------
+
+export interface TemplateRow {
+  id: string;
+  title: string;
+  course_tag: string | null;
+  file_url: string | null;
+}
+
+export async function listTemplatesAction(): Promise<TemplateRow[]> {
+  try {
+    if (!(await isAdmin())) return [];
+    const supabase = getAdminSupabase();
+    const { data } = await supabase.from("notes").select("id, title, course_tag, file_url").order("title");
+    return ((data || []) as TemplateRow[]).filter((t) => !isNoteTag(t.course_tag));
+  } catch {
+    return [];
+  }
+}
+
+export async function updateTemplateAction(formData: FormData): Promise<UploadActionResult> {
+  try {
+    if (!(await isAdmin())) return { success: false, error: "Unauthorized. Please log in as admin." };
+    const id = formData.get("id") as string;
+    const title = ((formData.get("title") as string) || "").trim();
+    const folder = (formData.get("course_tag") as string) || "";
+    if (!id || !title) return { success: false, error: "A template needs a title." };
+    if (!(TEMPLATE_FOLDERS as readonly string[]).includes(folder)) return { success: false, error: "Choose Filing, Contracts or Ethics." };
+    const { error } = await getAdminSupabase().from("notes").update({ title, course_tag: folder }).eq("id", id);
+    if (error) return { success: false, error: error.message };
+    return { success: true, message: `"${title}" saved in ${folder}.` };
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Couldn't save the template." };
+  }
+}
+
+export async function deleteTemplateAction(id: string): Promise<UploadActionResult> {
+  try {
+    if (!(await isAdmin())) return { success: false, error: "Unauthorized. Please log in as admin." };
+    const { error } = await getAdminSupabase().from("notes").delete().eq("id", id);
+    if (error) return { success: false, error: error.message };
+    return { success: true, message: "Template deleted." };
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Couldn't delete the template." };
   }
 }

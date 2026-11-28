@@ -11,6 +11,7 @@ import { AnimatePresence } from "framer-motion";
 import { createClient } from "@/lib/supabase";
 import DocumentViewerModal from "@/components/modals/DocumentViewerModal";
 import { isNoteTag } from "@/lib/noteFolders";
+import { TEMPLATE_FOLDERS } from "@/lib/templateFolders";
 
 interface LegalTemplate {
   id: string;
@@ -78,7 +79,8 @@ export default function TemplatesPage() {
   );
   
   // Ensure we include 'All Resources' as default and merge other default legal categories for a clean look
-  const staticCategories = ["All Resources", "Contract Law", "Criminal Law", "Constitutional Law"];
+  // Folders first; any older course tag not yet moved into a folder still gets its own chip.
+  const staticCategories = ["All Resources", ...TEMPLATE_FOLDERS];
   const categories = Array.from(new Set([...staticCategories, ...dynamicCategories]));
 
   // Filter templates list based on category

@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { NOTE_FOLDERS } from "@/lib/noteFolders";
+import { TEMPLATE_FOLDERS, TEMPLATE_FOLDER_HINTS } from "@/lib/templateFolders";
+import TemplatesManager from "./TemplatesManager";
 import ContributionsReview from "./ContributionsReview";
 import { 
   universalUploadAction, 
@@ -42,7 +44,7 @@ interface DashboardClientProps {
 }
 
 export default function DashboardClient({ initialAnnouncements = [] }: DashboardClientProps) {
-  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions">("uploader");
+  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates">("uploader");
 
   // -------------------------------------------------------------
   // Universal Uploader State
@@ -225,7 +227,20 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
           <FolderOpen className="w-4 h-4" />
           Student Contributions
         </button>
+        <button
+          onClick={() => setActiveTab("templates")}
+          className={`flex items-center gap-2.5 px-6 py-3 rounded-2xl font-label text-sm font-bold transition-all cursor-pointer ${
+            activeTab === "templates"
+              ? "bg-primary text-on-primary shadow-lg shadow-primary/25"
+              : "bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+          }`}
+        >
+          <FileText className="w-4 h-4" />
+          Manage Templates
+        </button>
       </div>
+
+      {activeTab === "templates" && <TemplatesManager />}
 
       {activeTab === "contributions" && <ContributionsReview />}
 
@@ -384,13 +399,21 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
                     <label className="block font-label text-xs uppercase tracking-wider font-bold text-on-surface-variant mb-2">
-                      Course Tag
+                      Folder
                     </label>
-                    <input
+                    <select
                       name="course_tag"
-                      placeholder="e.g. Civil Litigation, Law of Evidence"
+                      required
+                      defaultValue=""
                       className="w-full bg-surface-container border border-outline-variant/20 rounded-xl py-3 px-4 text-sm font-label text-on-surface outline-none focus:border-primary/50"
-                    />
+                    >
+                      <option value="" disabled>Choose a folder…</option>
+                      {TEMPLATE_FOLDERS.map((f) => (
+                        <option key={f} value={f}>
+                          {f}: {TEMPLATE_FOLDER_HINTS[f]}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label className="block font-label text-xs uppercase tracking-wider font-bold text-on-surface-variant mb-2">
