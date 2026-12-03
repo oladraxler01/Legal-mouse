@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { NOTE_FOLDERS, folderTag, isNoteTag } from "@/lib/noteFolders";
 import { TEMPLATE_FOLDERS } from "@/lib/templateFolders";
+import { grantSvAccess, type SvPlanKind } from "@/lib/svBilling";
 import { ADMIN_COOKIE, ADMIN_SESSION_SECONDS, createAdminToken, verifyAdminToken } from "@/lib/adminSession";
 
 async function isAdmin(): Promise<boolean> {
@@ -476,5 +477,138 @@ export async function deleteTemplateAction(id: string): Promise<UploadActionResu
     return { success: true, message: "Template deleted." };
   } catch (err: unknown) {
     return { success: false, error: err instanceof Error ? err.message : "Couldn't delete the template." };
+  }
+}
+
+// -------------------------------------------------------------
+// Project Supervisor: verify lecturers who request supervisor access
+// -------------------------------------------------------------
+
+export interface SupervisorRequest {
+  user_id: string;
+  full_name: string;
+  title: string | null;
+  institution: string;
+  department: string | null;
+  staff_email: string | null;
+  account_email: string | null;
+  status: "pending" | "approved" | "rejected";
+  requested_at: string;
+  access_until: string | null;
+}
+
+export async function listSupervisorRequestsAction(): Promise<SupervisorRequest[]> {
+  try {
+    if (!(await isAdmin())) return [];
+    const supabase = getAdminSupabase();
+    const { data, error } = await supabase
+      .from("supervisors")
+      .select("user_id, full_name, title, institution, department, staff_email, status, requested_at")
+      .order("requested_at", { ascending: false })
+      .limit(200);
+    if (error || !data) return [];
+    // The sign-in email helps confirm the person (e.g. a university address).
+    const emails = new Map<string, string | null>();
+    await Promise.all(
+      data.map(async (r) => {
+        const { data: u } = await supabase.auth.admin.getUserById(r.user_id);
+        emails.set(r.user_id, u?.user?.email || null);
+      })
+    );
+    const { data: access } = await supabase.from("sv_access").select("user_id, expires_at").eq("kind", "supervisor").in("user_id", data.map((r) => r.user_id));
+    const until = new Map((access || []).map((a) => [a.user_id as string, a.expires_at as string]));
+    return data.map((r) => ({ ...r, account_email: emails.get(r.user_id) || null, access_until: until.get(r.user_id) || null })) as SupervisorRequest[];
+  } catch {
+    return [];
+  }
+}
+
+export async function reviewSupervisorAction(userId: string, decision: "approved" | "rejected"): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (!(await isAdmin())) return { success: false, error: "Not authorised." };
+    if (!["approved", "rejected"].includes(decision)) return { success: false, error: "Invalid decision." };
+    const { error } = await getAdminSupabase()
+      .from("supervisors")
+      .update({ status: decision, reviewed_at: new Date().toISOString() })
+      .eq("user_id", userId);
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: (err as Error).message };
+  }
+}
+
+// -------------------------------------------------------------
+// Project Supervisor: paid access (manual grants for bank transfers, promos and refunds)
+// -------------------------------------------------------------
+
+export interface SvAccessRow {
+  user_id: string;
+  email: string | null;
+  name: string | null;
+  kind: SvPlanKind;
+  expires_at: string;
+  source: string;
+  note: string | null;
+}
+
+export async function listSvAccessAction(): Promise<SvAccessRow[]> {
+  try {
+    if (!(await isAdmin())) return [];
+    const supabase = getAdminSupabase();
+    const { data } = await supabase.from("sv_access").select("user_id, kind, expires_at, source, note").order("updated_at", { ascending: false }).limit(200);
+    if (!data) return [];
+    const ids = [...new Set(data.map((r) => r.user_id as string))];
+    const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", ids);
+    const names = new Map((profiles || []).map((p) => [p.id as string, p.full_name as string | null]));
+    const emails = new Map<string, string | null>();
+    await Promise.all(
+      ids.map(async (id) => {
+        const { data: u } = await supabase.auth.admin.getUserById(id);
+        emails.set(id, u?.user?.email || null);
+      })
+    );
+    return data.map((r) => ({ ...r, email: emails.get(r.user_id) || null, name: names.get(r.user_id) || null })) as SvAccessRow[];
+  } catch {
+    return [];
+  }
+}
+
+async function findUserIdByEmail(email: string): Promise<string | null> {
+  const supabase = getAdminSupabase();
+  const target = email.trim().toLowerCase();
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error || !data?.users?.length) return null;
+    const hit = data.users.find((u) => u.email?.toLowerCase() === target);
+    if (hit) return hit.id;
+    if (data.users.length < 1000) return null;
+  }
+  return null;
+}
+
+export async function grantSvAccessAction(input: { userId?: string; email?: string; kind: SvPlanKind; months: number; note?: string }): Promise<{ success: boolean; error?: string; expires?: string }> {
+  try {
+    if (!(await isAdmin())) return { success: false, error: "Not authorised." };
+    if (input.kind !== "student" && input.kind !== "supervisor") return { success: false, error: "Choose student or supervisor." };
+    const months = Math.round(Number(input.months));
+    if (!(months >= 1 && months <= 36)) return { success: false, error: "Months must be between 1 and 36." };
+    const userId = input.userId || (input.email ? await findUserIdByEmail(input.email) : null);
+    if (!userId) return { success: false, error: "No Legal Mouse account uses that email." };
+    const expires = await grantSvAccess(getAdminSupabase(), userId, input.kind, months, "manual", input.note?.trim() || "Granted by admin");
+    return { success: true, expires };
+  } catch (err) {
+    return { success: false, error: (err as Error).message };
+  }
+}
+
+export async function revokeSvAccessAction(userId: string, kind: SvPlanKind): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (!(await isAdmin())) return { success: false, error: "Not authorised." };
+    const { error } = await getAdminSupabase().from("sv_access").update({ expires_at: new Date().toISOString(), note: "Revoked by admin", updated_at: new Date().toISOString() }).eq("user_id", userId).eq("kind", kind);
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: (err as Error).message };
   }
 }

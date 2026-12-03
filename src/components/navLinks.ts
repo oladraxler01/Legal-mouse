@@ -11,6 +11,7 @@ import {
   Landmark,
   Lightbulb,
   Upload,
+  GraduationCap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -32,6 +33,7 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/videos", label: "Video Vault", shortLabel: "Videos", icon: PlaySquare },
   { href: "/coach", label: "Moot Court Coach", shortLabel: "Coach", icon: Gavel },
   { href: "/mock-trials", label: "Mock Trials", shortLabel: "Mock Trials", icon: Landmark },
+  { href: "/supervisor", label: "Project Supervisor", shortLabel: "Supervisor", icon: GraduationCap },
   { href: "/community", label: "Community", icon: Users },
   { href: "/groups", label: "Study Groups", shortLabel: "Groups", icon: UsersRound, section: "more" },
   { href: "/templates", label: "Templates", icon: FileText },

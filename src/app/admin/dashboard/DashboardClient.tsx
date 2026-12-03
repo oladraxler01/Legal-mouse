@@ -17,13 +17,15 @@ import {
   ExternalLink,
   X,
   PlusCircle,
-  Eye
+  Eye,
+  ShieldCheck
 } from "lucide-react";
 import Link from "next/link";
 import { NOTE_FOLDERS } from "@/lib/noteFolders";
 import { TEMPLATE_FOLDERS, TEMPLATE_FOLDER_HINTS } from "@/lib/templateFolders";
 import TemplatesManager from "./TemplatesManager";
 import ContributionsReview from "./ContributionsReview";
+import SupervisorsReview from "./SupervisorsReview";
 import { 
   universalUploadAction, 
   postAnnouncementAction, 
@@ -44,7 +46,7 @@ interface DashboardClientProps {
 }
 
 export default function DashboardClient({ initialAnnouncements = [] }: DashboardClientProps) {
-  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates">("uploader");
+  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "supervisors">("uploader");
 
   // -------------------------------------------------------------
   // Universal Uploader State
@@ -238,7 +240,20 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
           <FileText className="w-4 h-4" />
           Manage Templates
         </button>
+        <button
+          onClick={() => setActiveTab("supervisors")}
+          className={`flex items-center gap-2.5 px-6 py-3 rounded-2xl font-label text-sm font-bold transition-all cursor-pointer ${
+            activeTab === "supervisors"
+              ? "bg-primary text-on-primary shadow-lg shadow-primary/25"
+              : "bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4" />
+          Supervisors
+        </button>
       </div>
+
+      {activeTab === "supervisors" && <SupervisorsReview />}
 
       {activeTab === "templates" && <TemplatesManager />}
 
