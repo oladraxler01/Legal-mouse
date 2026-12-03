@@ -77,5 +77,6 @@ export function naltPromptBlock(edition: string): string {
       ? "The rules below are taken from this guide. Apply them precisely and label each citation issue with the rule area it breaks. Where the faculty's own rules differ, the faculty rule prevails and you should say so."
       : "WARNING: the official text of this edition is NOT loaded. The rules below are from the 2022 printing and serve as the baseline. Flag breaches of them, but where the 4th edition may differ, say so and mark the item 'not verified'. Never claim a specific 4th-edition rule number or wording.",
     ...e.rules.map((r) => `- [${r.area}] ${r.check}`),
+    "If the faculty/journal rules describe a journal article or case review rather than an undergraduate long essay, do not apply the long-essay structure, abstract-length and page-format rules above; apply the journal's own rules instead and keep the NALT citation rules.",
   ].join("\n");
 }

@@ -7,6 +7,7 @@ import { naltFor } from "@/lib/naltRules";
 import { NALT_EDITIONS } from "@/lib/supervisor";
 import type { SvProject, SvSubmission } from "@/lib/useSvProject";
 import { latestPerChapter } from "./Overview";
+import PresetPicker, { appendRules } from "./PresetPicker";
 import { SectionTitle, SeverityBadge, btn, card, input } from "./ui";
 
 export default function CompliancePanel({ project, submissions, isOwner, isSupervisor, hasSupervisor, onSaved }: { project: SvProject; submissions: SvSubmission[]; isOwner: boolean; isSupervisor: boolean; hasSupervisor: boolean; onSaved: (p: Partial<SvProject>) => void }) {
@@ -68,6 +69,15 @@ export default function CompliancePanel({ project, submissions, isOwner, isSuper
         <div className={`${card} space-y-3`}>
           <p className="text-sm font-bold">Faculty / university rules</p>
           <textarea rows={6} disabled={!isOwner} value={rules} onChange={(e) => setRules(e.target.value)} className={input} placeholder="Word limit, chapters, font, spacing, margins, preliminary pages…" />
+          {isOwner && (
+            <PresetPicker
+              onPick={(p) => {
+                setRules((cur) => appendRules(cur, p));
+                if (p.nalt_edition) setEdition(p.nalt_edition);
+                setMsg({ ok: true, text: `Added "${p.label}". Press Save rules to keep it.` });
+              }}
+            />
+          )}
           <p className="text-sm font-bold">Supervisor&apos;s instructions</p>
           <textarea rows={4} disabled={!(studentMayEditInstructions || isSupervisor)} value={instr} onChange={(e) => setInstr(e.target.value)} className={input} />
           {isOwner && hasSupervisor && <p className="text-xs text-on-surface-variant">Your supervisor manages these instructions now.</p>}

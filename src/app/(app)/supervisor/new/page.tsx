@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase";
 import { DEFAULT_CHAPTERS, NALT_EDITIONS } from "@/lib/supervisor";
 import { fmtDate, useSvAccess } from "@/lib/useSvAccess";
 import Paywall from "@/components/supervisor/Paywall";
+import PresetPicker, { appendRules } from "@/components/supervisor/PresetPicker";
 
 const field =
   "w-full rounded-xl bg-surface-container-low border border-outline-variant/30 px-4 py-3 text-on-surface outline-none focus:border-primary/60";
@@ -254,6 +255,15 @@ export default function NewProjectPage() {
                 onChange={up("faculty_rules")}
                 className={field}
                 placeholder="Word limit, number of chapters, font, spacing, margins, preliminary pages, anything your handbook prescribes."
+              />
+              <PresetPicker
+                onPick={(p) =>
+                  setF((cur) => ({
+                    ...cur,
+                    faculty_rules: appendRules(cur.faculty_rules, p),
+                    nalt_edition: p.nalt_edition || cur.nalt_edition,
+                  }))
+                }
               />
             </div>
             <div>
