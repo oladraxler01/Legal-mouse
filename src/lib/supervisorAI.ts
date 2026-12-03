@@ -14,7 +14,7 @@ function parseJson<T>(text: string): T {
 }
 
 /** Calls Gemini with key rotation and one retry on malformed JSON. Falls back from Pro to Flash. */
-async function askJson<T>(system: string, prompt: string, models: string[]): Promise<{ data: T; model: string }> {
+export async function askJson<T>(system: string, prompt: string, models: string[], temperature = 0.2): Promise<{ data: T; model: string }> {
   const keys = KEYS();
   if (!keys.length) throw new Error("The AI service isn't configured.");
   let lastError: unknown = null;
@@ -23,7 +23,7 @@ async function askJson<T>(system: string, prompt: string, models: string[]): Pro
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           const google = createGoogleGenerativeAI({ apiKey: key });
-          const { text } = await generateText({ model: google(model), system, prompt, temperature: 0.2 });
+          const { text } = await generateText({ model: google(model), system, prompt, temperature });
           return { data: parseJson<T>(text), model };
         } catch (err) {
           lastError = err;
@@ -39,7 +39,7 @@ async function askJson<T>(system: string, prompt: string, models: string[]): Pro
   throw new Error("The AI supervisor couldn't complete the review. Please try again in a minute.");
 }
 
-const INTEGRITY = `You are Legal Mouse Supervisor, a rigorous academic project supervisor for Nigerian law students (LL.B long essays/projects).
+export const INTEGRITY = `You are Legal Mouse Supervisor, a rigorous academic project supervisor for Nigerian law students (LL.B long essays/projects).
 Your job is quality control and academic guidance, NOT writing the project.
 Absolute rules:
 - Never invent a case, statute, section, page number, quotation, publisher, law report citation or pinpoint reference.

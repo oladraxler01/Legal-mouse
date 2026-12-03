@@ -242,12 +242,17 @@ export default function ReviewView({ project, submissions, comments, isOwner, is
             {!!r.authorities?.length && (
               <div className={card}>
                 <p className="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-1 flex items-center gap-1.5"><BookMarked className="w-4 h-4" /> Authorities cited</p>
-                <p className="text-xs text-on-surface-variant mb-3 flex gap-1.5"><ShieldQuestion className="w-4 h-4 shrink-0" /> Only the format is checked automatically. Always confirm a case or statute against the law report or official text before you submit.</p>
+                <p className="text-xs text-on-surface-variant mb-3 flex gap-1.5"><ShieldQuestion className="w-4 h-4 shrink-0" /> The format is checked, and cases and statutes are matched against the Legal Mouse library where possible. A library match shows the authority exists, not that it supports your point. Always confirm a case or statute against the law report or official text before you submit.</p>
                 <ul className="divide-y divide-outline-variant/15 text-sm">
                   {r.authorities.map((a, n) => (
                     <li key={n} className="py-2">
                       <p className="font-medium">{a.citation}</p>
                       <p className="text-xs"><span className={`font-bold ${AUTH_STATUS[a.status]?.tone || ""}`}>{AUTH_STATUS[a.status]?.label || a.status}</span>{a.note && <span className="text-on-surface-variant"> · {a.note}</span>}</p>
+                      {a.library && (
+                        <a href={a.library.type === "Case" ? "/authorities/cases" : "/authorities/statutes"} className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-green-500/10 text-green-700">
+                          <BookMarked className="w-3 h-3" /> In the Legal Mouse library: {a.library.title}
+                        </a>
+                      )}
                     </li>
                   ))}
                 </ul>

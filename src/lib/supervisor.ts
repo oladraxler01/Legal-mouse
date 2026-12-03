@@ -56,7 +56,7 @@ export interface ChapterReview {
   issues: ReviewIssue[];
   resolved_from_previous: { title: string; note: string }[];
   checklist: string[];
-  authorities: { citation: string; status: "format_ok" | "format_issue" | "not_verified" | "unknown_authority"; note: string }[];
+  authorities: { citation: string; status: "format_ok" | "format_issue" | "not_verified" | "unknown_authority"; note: string; library?: { id: string; title: string; type: string } | null }[];
   questions_to_consider: string[];
   model: string;
 }
@@ -113,3 +113,78 @@ export function toParagraphs(text: string): string[] {
 }
 
 export const MAX_SUBMISSION_CHARS = 120_000; // about 18–20k words
+
+/* ── Defence Room (mock viva) ─────────────────────────────── */
+export type VivaPanel = "Chief Examiner" | "Internal Examiner" | "External Examiner";
+
+export interface VivaFeedback {
+  score: number; // 0-10
+  strengths: string[];
+  gaps: string[];
+  model_outline: string[]; // points a strong answer would cover (an outline, not a script)
+  delivery?: string; // clarity, confidence, structure of the spoken/written answer
+}
+
+export interface VivaQuestion {
+  id: string;
+  panel: VivaPanel;
+  category: string; // e.g. "Research problem", "Methodology", "Authorities", "Findings", "Originality"
+  chapter?: string | null;
+  question: string;
+  is_followup?: boolean;
+  answer?: string | null;
+  feedback?: VivaFeedback | null;
+}
+
+export interface VivaReport {
+  score: number; // 0-100
+  verdict: "ready" | "nearly_ready" | "not_ready";
+  summary: string;
+  strengths: string[];
+  weaknesses: string[];
+  revision_plan: { topic: string; action: string; priority: "high" | "medium" | "low" }[];
+}
+
+export interface VivaSession {
+  id: string;
+  project_id: string;
+  mode: "text" | "voice";
+  status: "active" | "finished";
+  questions: VivaQuestion[];
+  current: number;
+  report: VivaReport | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+/* ── Final Audit ──────────────────────────────────────────── */
+export type AuditStatus = "pass" | "fail" | "check";
+
+export interface AuditItem {
+  area: string; // Structure, Consistency, NALT, Bibliography, Preliminaries, Faculty rules, Supervisor, Integrity
+  item: string;
+  status: AuditStatus;
+  note: string;
+  chapter?: string | null;
+}
+
+export interface AuditResult {
+  readiness: number; // 0-100
+  verdict: "ready_to_submit" | "minor_fixes" | "major_fixes";
+  summary: string;
+  items: AuditItem[];
+  consistency: { title: string; explanation: string; fix: string; chapters: string[]; severity: Severity }[];
+  objectives_coverage: { objective: string; answered_in: string[]; status: "answered" | "partly" | "not_answered" }[];
+  top_fixes: string[];
+  missing_chapters: string[];
+  model: string;
+}
+
+export interface AuditRow {
+  id: string;
+  project_id: string;
+  status: "running" | "done" | "failed";
+  result: AuditResult | null;
+  created_at: string;
+  finished_at: string | null;
+}

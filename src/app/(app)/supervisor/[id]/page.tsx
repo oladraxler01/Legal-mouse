@@ -3,7 +3,7 @@
 import { Suspense, use, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ClipboardCheck, FileUp, LayoutDashboard, ListTree, Loader2, ScrollText, UsersRound } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, FileUp, Gavel, LayoutDashboard, ListTree, Loader2, ScrollText, ShieldCheck, UsersRound } from "lucide-react";
 import { useSvProject } from "@/lib/useSvProject";
 import Overview from "@/components/supervisor/Overview";
 import BlueprintEditor from "@/components/supervisor/BlueprintEditor";
@@ -11,6 +11,8 @@ import SubmitPanel from "@/components/supervisor/SubmitPanel";
 import ReviewView from "@/components/supervisor/ReviewView";
 import CompliancePanel from "@/components/supervisor/CompliancePanel";
 import CollabPanel from "@/components/supervisor/CollabPanel";
+import DefenceRoom from "@/components/supervisor/DefenceRoom";
+import FinalAudit from "@/components/supervisor/FinalAudit";
 
 const TABS = [
   { id: "overview", label: "Dashboard", icon: LayoutDashboard },
@@ -18,6 +20,8 @@ const TABS = [
   { id: "submit", label: "Submit", icon: FileUp, ownerOnly: true },
   { id: "reviews", label: "Reviews", icon: ScrollText },
   { id: "compliance", label: "NALT Compliance", icon: ClipboardCheck },
+  { id: "defence", label: "Defence Room", icon: Gavel },
+  { id: "audit", label: "Final Audit", icon: ShieldCheck },
   { id: "people", label: "Supervisor", icon: UsersRound },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
@@ -97,6 +101,8 @@ function Workspace({ id }: { id: string }) {
         <ReviewView project={project} submissions={submissions} comments={comments} isOwner={isOwner} isSupervisor={isSupervisor} selectedId={selected} onSelect={setSelected} reload={reload} nameOf={nameOf} me={me} />
       )}
       {tab === "compliance" && <CompliancePanel project={project} submissions={submissions} isOwner={isOwner} isSupervisor={isSupervisor} hasSupervisor={!!people?.supervisors.length} onSaved={merge} />}
+      {tab === "defence" && <DefenceRoom project={project} isOwner={isOwner} hasChapters={submissions.some((s) => s.chapter_index > 0)} />}
+      {tab === "audit" && <FinalAudit project={project} isOwner={isOwner} hasChapters={submissions.length > 0} />}
       {tab === "people" && <CollabPanel project={project} people={people} milestones={milestones} comments={comments} isOwner={isOwner} me={me} nameOf={nameOf} reload={reload} />}
     </div>
   );

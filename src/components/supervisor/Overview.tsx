@@ -101,8 +101,12 @@ export default function Overview({ project, submissions, milestones, go, nowMs }
         </div>
 
         <div className={`${card} border-dashed`}>
-          <p className="font-bold mb-1 flex items-center gap-2"><Mic className="w-4 h-4 text-primary" /> Defence Room & Final Audit</p>
-          <p className="text-sm text-on-surface-variant flex gap-2"><MessageSquareQuote className="w-4 h-4 shrink-0 mt-0.5" /> Coming next: a voice mock viva built from your own project, and a whole-project audit before submission.</p>
+          <p className="font-bold mb-1 flex items-center gap-2"><Mic className="w-4 h-4 text-primary" /> Get defence-ready</p>
+          <p className="text-sm text-on-surface-variant flex gap-2 mb-3"><MessageSquareQuote className="w-4 h-4 shrink-0 mt-0.5" /> Practise a voice mock viva built from your own project, and run a whole-project audit before you submit.</p>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => go("defence")} className="px-4 py-2 rounded-xl bg-primary text-on-primary text-sm font-bold">Defence Room</button>
+            <button onClick={() => go("audit")} className="px-4 py-2 rounded-xl bg-surface-container-high text-sm font-bold">Final Audit</button>
+          </div>
         </div>
       </div>
     </div>

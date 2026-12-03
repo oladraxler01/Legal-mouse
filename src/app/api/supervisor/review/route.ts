@@ -1,6 +1,7 @@
 import { getServerSupabase, getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
 import { getAdminSupabase } from "@/lib/supabaseAdmin";
 import { reviewChapter } from "@/lib/supervisorAI";
+import { matchAuthorities } from "@/lib/authorityMatch";
 import { DEFAULT_CHAPTERS, toParagraphs, type Blueprint, type ChapterReview } from "@/lib/supervisor";
 
 export const runtime = "nodejs";
@@ -76,6 +77,13 @@ export async function POST(req: Request) {
       previousIssues,
       humanComments: (comments || []).map((c) => c.body),
     });
+    // Cross-check cited authorities against the Legal Mouse library (best effort).
+    try {
+      const matches = await matchAuthorities(admin, review.authorities.map((a) => a.citation));
+      review.authorities = review.authorities.map((a, i) => ({ ...a, library: matches[i] || null }));
+    } catch (e) {
+      console.error("Authority cross-check failed:", e);
+    }
     const { error } = await admin
       .from("sv_submissions")
       .update({ review, status: "reviewed", reviewed_at: new Date().toISOString() })
