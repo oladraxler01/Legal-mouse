@@ -15,13 +15,13 @@ const num = (v: string | undefined, d: number) => {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : d;
 };
 
-/** Prices are set in Vercel env vars (SV_STUDENT_PRICE_NGN, SV_SUPERVISOR_PRICE_NGN); the defaults are placeholders. */
+/** Prices are set in Vercel env vars (SV_STUDENT_PRICE_NGN, SV_SUPERVISOR_PRICE_NGN); defaults: ₦3,500 student, ₦15,000 lecturer. */
 export function svPlans(): Record<SvPlanKind, SvPlan> {
   return {
     student: {
       kind: "student",
       name: "Project Supervisor: Final-year student",
-      priceNgn: num(process.env.SV_STUDENT_PRICE_NGN, 15000),
+      priceNgn: num(process.env.SV_STUDENT_PRICE_NGN, 3500),
       months: num(process.env.SV_STUDENT_MONTHS, 12),
       features: [
         "AI supervision of your proposal and every chapter",
@@ -33,7 +33,7 @@ export function svPlans(): Record<SvPlanKind, SvPlan> {
     supervisor: {
       kind: "supervisor",
       name: "Project Supervisor: Lecturer",
-      priceNgn: num(process.env.SV_SUPERVISOR_PRICE_NGN, 20000),
+      priceNgn: num(process.env.SV_SUPERVISOR_PRICE_NGN, 15000),
       months: num(process.env.SV_SUPERVISOR_MONTHS, 12),
       features: [
         "Supervise all your students in one dashboard",
