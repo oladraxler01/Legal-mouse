@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { ArrowLeft, ArrowUp, CheckCircle } from "lucide-react";
+import { ArrowLeft, ArrowUp, CheckCircle, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 import { loadAuthors, timeAgo, type AuthorInfo } from "@/lib/community";
 import { recordActivity } from "@/lib/activity";
@@ -14,6 +14,7 @@ interface Answer {
   upvotes: number;
   is_accepted: boolean;
   author: AuthorInfo;
+  author_id: string | null;
   created_at: string;
 }
 
@@ -25,6 +26,7 @@ interface QuestionDetail {
   course: string;
   tags: string[];
   answer_count: number;
+  author_id: string | null;
   created_at: string;
 }
 
@@ -37,9 +39,12 @@ export default function QuestionDetailPage() {
   const [newAnswer, setNewAnswer] = useState("");
   const [posting, setPosting] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
+  const [me, setMe] = useState<string | null>(null);
+  const router = useRouter();
 
   async function loadThread() {
     const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => setMe(data.user?.id || null));
     const { data: q, error } = await supabase
       .from("questions")
       .select("id, title, body, tags, answer_count, created_at, author_id")
@@ -68,6 +73,7 @@ export default function QuestionDetailPage() {
       course: tags[0] || "General",
       tags: tags.slice(1),
       answer_count: q.answer_count ?? 0,
+      author_id: q.author_id,
       created_at: q.created_at,
     });
     setAnswers(
@@ -77,6 +83,7 @@ export default function QuestionDetailPage() {
         upvotes: a.upvotes ?? 0,
         is_accepted: !!a.is_accepted,
         author: authorOf(a.author_id),
+        author_id: a.author_id,
         created_at: a.created_at,
       }))
     );
@@ -111,13 +118,26 @@ export default function QuestionDetailPage() {
     if (error) {
       console.error("Failed to post answer:", error);
       setPosting(false);
-      setPostError("Your answer couldn't be posted. Please try again.");
+      setPostError(`Your answer couldn't be posted: ${error.message}`);
       return;
     }
-    // Keep the list page's answer count in step (ignored if not permitted).
-    await supabase.from("questions").update({ answer_count: question.answer_count + 1 }).eq("id", question.id);
+    // The answer count is updated by the database (see 20261204_community_fix.sql).
     setNewAnswer("");
     setPosting(false);
+    await loadThread();
+  }
+
+  async function deleteQuestion() {
+    if (!question || !confirm("Delete your question and all its answers?")) return;
+    const { error } = await createClient().from("questions").delete().eq("id", question.id);
+    if (error) return alert(`Couldn't delete: ${error.message}`);
+    router.push("/community");
+  }
+
+  async function deleteAnswer(answerId: string) {
+    if (!confirm("Delete your answer?")) return;
+    const { error } = await createClient().from("answers").delete().eq("id", answerId);
+    if (error) return alert(`Couldn't delete: ${error.message}`);
     await loadThread();
   }
 
@@ -162,6 +182,11 @@ export default function QuestionDetailPage() {
             </div>
             <span className="font-medium text-on-surface">{question.author.name}</span>
             <span className="text-xs text-on-surface-variant/60">{timeAgo(question.created_at)}</span>
+            {me && question.author_id === me && (
+              <button onClick={deleteQuestion} className="ml-2 inline-flex items-center gap-1 text-xs font-bold text-red-600 hover:underline">
+                <Trash2 className="h-3.5 w-3.5" /> Delete
+              </button>
+            )}
           </div>
           <div className="h-4 w-[1px] bg-outline-variant/20 hidden md:block" />
           <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border border-primary/10">
@@ -235,6 +260,11 @@ export default function QuestionDetailPage() {
                         <div className="text-[10px] text-on-surface-variant/40 font-bold uppercase">Posted {timeAgo(answer.created_at)}</div>
                       </div>
                     </div>
+                    {me && answer.author_id === me && (
+                      <button onClick={() => deleteAnswer(answer.id)} className="p-2 text-on-surface-variant/50 hover:text-red-600" aria-label="Delete your answer">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
 
                   <div className="text-on-surface/90 leading-relaxed font-body text-base mb-8">

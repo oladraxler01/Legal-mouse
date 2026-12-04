@@ -612,3 +612,64 @@ export async function revokeSvAccessAction(userId: string, kind: SvPlanKind): Pr
     return { success: false, error: (err as Error).message };
   }
 }
+
+// -------------------------------------------------------------
+// Manage content: find and delete anything posted by mistake
+// -------------------------------------------------------------
+
+export type ContentKind = "notes" | "authorities" | "videos" | "announcements" | "questions" | "answers";
+
+export interface ContentRow {
+  id: string;
+  title: string;
+  detail: string;
+  created_at: string | null;
+}
+
+const CONTENT: Record<ContentKind, { table: string; title: (r: Record<string, unknown>) => string; detail: (r: Record<string, unknown>) => string; filter?: (r: Record<string, unknown>) => boolean }> = {
+  notes: { table: "notes", title: (r) => String(r.title || "Untitled"), detail: (r) => String(r.course_tag || ""), filter: (r) => isNoteTag((r.course_tag as string) || null) },
+  authorities: { table: "authorities", title: (r) => String(r.title || "Untitled"), detail: (r) => [r.type, r.sub_type].filter(Boolean).join(" · ") },
+  videos: { table: "videos", title: (r) => String(r.title || "Untitled"), detail: (r) => String(r.tag || r.video_url || "") },
+  announcements: { table: "announcements", title: (r) => String(r.title || "Untitled"), detail: (r) => `${r.is_active ? "Active" : "Inactive"} · ${String(r.message || "").slice(0, 120)}` },
+  questions: { table: "questions", title: (r) => String(r.title || "Untitled"), detail: (r) => `${(r.tags as string[] | null)?.[0] || "General"} · ${r.answer_count ?? 0} answers` },
+  answers: { table: "answers", title: (r) => String(r.body || "").slice(0, 140), detail: () => "Community answer" },
+};
+
+export async function listContentAction(kind: ContentKind, search = ""): Promise<{ rows: ContentRow[]; error?: string }> {
+  try {
+    if (!(await isAdmin())) return { rows: [], error: "Not authorised." };
+    const cfg = CONTENT[kind];
+    if (!cfg) return { rows: [], error: "Unknown content type." };
+    const supabase = getAdminSupabase();
+    let res = await supabase.from(cfg.table).select("*").order("created_at", { ascending: false }).limit(500);
+    if (res.error) res = await supabase.from(cfg.table).select("*").limit(500); // table without created_at
+    if (res.error) return { rows: [], error: res.error.message };
+    const q = search.trim().toLowerCase();
+    const rows = ((res.data || []) as Record<string, unknown>[])
+      .filter((r) => !cfg.filter || cfg.filter(r))
+      .map((r) => ({ id: String(r.id), title: cfg.title(r), detail: cfg.detail(r), created_at: (r.created_at as string) || null }))
+      .filter((r) => !q || r.title.toLowerCase().includes(q) || r.detail.toLowerCase().includes(q));
+    return { rows };
+  } catch (err) {
+    return { rows: [], error: (err as Error).message };
+  }
+}
+
+export async function deleteContentAction(kind: ContentKind, id: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (!(await isAdmin())) return { success: false, error: "Not authorised." };
+    const cfg = CONTENT[kind];
+    if (!cfg || !id) return { success: false, error: "Nothing to delete." };
+    const supabase = getAdminSupabase();
+    // Remove an uploaded file from storage too, if it lives in our bucket.
+    const { data: row } = await supabase.from(cfg.table).select("*").eq("id", id).maybeSingle();
+    const url = (row?.file_url as string) || "";
+    const marker = "/storage/v1/object/public/contributions/";
+    const { error } = await supabase.from(cfg.table).delete().eq("id", id);
+    if (error) return { success: false, error: error.message };
+    if (url.includes(marker)) await supabase.storage.from("contributions").remove([decodeURIComponent(url.split(marker)[1].split("?")[0])]);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: (err as Error).message };
+  }
+}

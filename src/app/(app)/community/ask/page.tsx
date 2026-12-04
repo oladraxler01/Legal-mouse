@@ -51,7 +51,7 @@ export default function AskQuestionPage() {
     if (insertError || !data) {
       console.error("Failed to post question:", insertError);
       setSubmitting(false);
-      return setError("Your question couldn't be posted. Please try again.");
+      return setError(`Your question couldn't be posted: ${insertError?.message || "please try again."}`);
     }
     router.push(`/community/${data.id}`);
   }
