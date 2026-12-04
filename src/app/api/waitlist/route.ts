@@ -7,6 +7,12 @@ export const runtime = "nodejs";
 const ROLES = ["student", "lecturer", "lawyer", "other"];
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
+/** How many people have joined, for the "join N students" line. No personal data. */
+export async function GET() {
+  const { count } = await getAdminSupabase().from("waitlist").select("id", { count: "exact", head: true });
+  return Response.json({ count: count ?? 0 }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
+}
+
 /** Public waitlist sign-up. Saves via the service role; duplicates are recognised by email. */
 export async function POST(req: Request) {
   const b = await req.json().catch(() => ({}));
