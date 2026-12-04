@@ -673,3 +673,57 @@ export async function deleteContentAction(kind: ContentKind, id: string): Promis
     return { success: false, error: (err as Error).message };
   }
 }
+
+// -------------------------------------------------------------
+// Waitlist: everyone who signed up on /waitlist
+// -------------------------------------------------------------
+
+export interface WaitlistEntry {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  role: string;
+  institution: string | null;
+  level: string | null;
+  interests: string[];
+  heard_from: string | null;
+  invited_at: string | null;
+  created_at: string;
+}
+
+export async function listWaitlistAction(): Promise<{ rows: WaitlistEntry[]; error?: string }> {
+  try {
+    if (!(await isAdmin())) return { rows: [], error: "Not authorised." };
+    const { data, error } = await getAdminSupabase()
+      .from("waitlist")
+      .select("id, full_name, email, phone, role, institution, level, interests, heard_from, invited_at, created_at")
+      .order("created_at", { ascending: false })
+      .limit(5000);
+    if (error) return { rows: [], error: error.code === "42P01" || error.code === "PGRST205" ? "Run supabase/migrations/20261204_waitlist.sql in Supabase to create the waitlist." : error.message };
+    return { rows: (data || []) as WaitlistEntry[] };
+  } catch (err) {
+    return { rows: [], error: (err as Error).message };
+  }
+}
+
+export async function markWaitlistInvitedAction(ids: string[], invited: boolean): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (!(await isAdmin())) return { success: false, error: "Not authorised." };
+    if (!ids.length) return { success: true };
+    const { error } = await getAdminSupabase().from("waitlist").update({ invited_at: invited ? new Date().toISOString() : null }).in("id", ids);
+    return error ? { success: false, error: error.message } : { success: true };
+  } catch (err) {
+    return { success: false, error: (err as Error).message };
+  }
+}
+
+export async function deleteWaitlistAction(id: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (!(await isAdmin())) return { success: false, error: "Not authorised." };
+    const { error } = await getAdminSupabase().from("waitlist").delete().eq("id", id);
+    return error ? { success: false, error: error.message } : { success: true };
+  } catch (err) {
+    return { success: false, error: (err as Error).message };
+  }
+}

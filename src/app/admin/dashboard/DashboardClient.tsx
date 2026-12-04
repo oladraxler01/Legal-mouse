@@ -20,6 +20,7 @@ import {
   Eye,
   ShieldCheck,
   Trash2,
+  ListChecks,
 } from "lucide-react";
 import Link from "next/link";
 import { NOTE_FOLDERS } from "@/lib/noteFolders";
@@ -28,6 +29,7 @@ import TemplatesManager from "./TemplatesManager";
 import ContributionsReview from "./ContributionsReview";
 import SupervisorsReview from "./SupervisorsReview";
 import ContentManager from "./ContentManager";
+import WaitlistManager from "./WaitlistManager";
 import { 
   universalUploadAction, 
   postAnnouncementAction, 
@@ -48,7 +50,7 @@ interface DashboardClientProps {
 }
 
 export default function DashboardClient({ initialAnnouncements = [] }: DashboardClientProps) {
-  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "supervisors" | "content">("uploader");
+  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "supervisors" | "content" | "waitlist">("uploader");
 
   // -------------------------------------------------------------
   // Universal Uploader State
@@ -264,10 +266,22 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
           <Trash2 className="w-4 h-4" />
           Manage content
         </button>
+        <button
+          onClick={() => setActiveTab("waitlist")}
+          className={`flex items-center gap-2.5 px-6 py-3 rounded-2xl font-label text-sm font-bold transition-all cursor-pointer ${
+            activeTab === "waitlist"
+              ? "bg-primary text-on-primary shadow-lg shadow-primary/25"
+              : "bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+          }`}
+        >
+          <ListChecks className="w-4 h-4" />
+          Waitlist
+        </button>
       </div>
 
       {activeTab === "supervisors" && <SupervisorsReview />}
       {activeTab === "content" && <ContentManager />}
+      {activeTab === "waitlist" && <WaitlistManager />}
 
       {activeTab === "templates" && <TemplatesManager />}
 

@@ -10,6 +10,7 @@ const navLinks = [
   { href: "/features", label: "Features" },
   { href: "/pricing", label: "Pricing" },
   { href: "/about", label: "About" },
+  { href: "/waitlist", label: "Waitlist" },
 ];
 
 export default function TopNav() {
@@ -35,6 +36,18 @@ export default function TopNav() {
           {navLinks.map(({ href, label }) => {
             const isActive = pathname === href;
             return (
+              href === "/waitlist" ? (
+                <Link
+                  key={href}
+                  href={href}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-label text-[13px] font-bold tracking-wide transition-colors ${
+                    isActive ? "bg-primary text-white" : "bg-primary/10 text-primary hover:bg-primary hover:text-white"
+                  }`}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
+                  Join waitlist
+                </Link>
+              ) : (
               <Link
                 key={href}
                 href={href}
@@ -46,6 +59,7 @@ export default function TopNav() {
               >
                 {label}
               </Link>
+              )
             );
           })}
         </div>
@@ -99,10 +113,10 @@ export default function TopNav() {
               href={href}
               onClick={() => setMobileOpen(false)}
               className={`block font-label font-medium py-2 transition-colors ${
-                pathname === href ? "text-primary" : "text-on-surface hover:text-primary"
+                href === "/waitlist" ? "text-primary font-bold" : pathname === href ? "text-primary" : "text-on-surface hover:text-primary"
               }`}
             >
-              {label}
+              {href === "/waitlist" ? "Join the waitlist" : label}
             </Link>
           ))}
           <hr className="border-outline-variant/20 my-3" />
