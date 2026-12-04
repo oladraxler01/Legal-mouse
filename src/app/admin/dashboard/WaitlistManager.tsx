@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Download, Loader2, Mail, Phone, Search, Trash2 } from "lucide-react";
-import { deleteWaitlistAction, listWaitlistAction, markWaitlistInvitedAction, type WaitlistEntry } from "@/app/actions/admin";
+import { Check, Copy, Download, Loader2, Mail, Phone, Search, Send, Trash2, UserPlus, X } from "lucide-react";
+import { deleteWaitlistAction, inviteByEmailAction, listWaitlistAction, markWaitlistInvitedAction, sendWaitlistInvitesAction, type InviteResult, type WaitlistEntry } from "@/app/actions/admin";
 
 const ROLE_LABEL: Record<string, string> = { student: "Student", lecturer: "Lecturer", lawyer: "Lawyer", other: "Other" };
 const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -22,6 +22,9 @@ export default function WaitlistManager() {
   const [status, setStatus] = useState<"all" | "waiting" | "invited">("all");
   const [busy, setBusy] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
+  const [notice, setNotice] = useState<InviteResult | null>(null);
+  const [newName, setNewName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
 
   useEffect(() => {
     listWaitlistAction().then((r) => {
@@ -51,6 +54,36 @@ export default function WaitlistManager() {
     a.download = `legal-mouse-waitlist-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
+  }
+
+  function applyInvite(ids: string[], res: InviteResult) {
+    setNotice(res);
+    if (!res.success) return setErr(res.error || "Couldn't send the invite.");
+    setErr(null);
+    setRows((cur) => (cur || []).map((x) => (ids.includes(x.id) ? { ...x, invited_at: res.invitedAt || new Date().toISOString() } : x)));
+  }
+
+  async function sendInvites(list: WaitlistEntry[]) {
+    if (!list.length) return;
+    if (list.length > 1 && !confirm(`Email a personal sign-up link to ${list.length} people?`)) return;
+    setBusy(list.length === 1 ? list[0].id : "bulk");
+    const ids = list.map((r) => r.id);
+    const res = await sendWaitlistInvitesAction(ids);
+    setBusy(null);
+    applyInvite(ids, res);
+  }
+
+  async function inviteNew(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy("new");
+    const res = await inviteByEmailAction(newName, newEmail);
+    setBusy(null);
+    setNotice(res);
+    if (!res.success) return setErr(res.error || "Couldn't send the invite.");
+    setErr(null);
+    setNewName("");
+    setNewEmail("");
+    if (res.entry) setRows((cur) => [res.entry!, ...(cur || []).filter((x) => x.id !== res.entry!.id)]);
   }
 
   async function setInvited(r: WaitlistEntry, invited: boolean) {
@@ -97,6 +130,38 @@ export default function WaitlistManager() {
         ))}
       </div>
 
+      <form onSubmit={inviteNew} className="rounded-2xl border border-outline-variant/20 bg-surface-container p-4 flex flex-wrap items-end gap-2">
+        <div className="w-full">
+          <p className="font-bold text-on-surface flex items-center gap-2"><UserPlus className="w-4 h-4 text-primary" /> Invite someone directly</p>
+          <p className="text-xs text-on-surface-variant">Sign-up is invite-only. Use this for team members and testers who aren&apos;t on the waitlist. They get the &ldquo;Your access is ready&rdquo; email.</p>
+        </div>
+        <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Full name" required className="flex-1 min-w-[10rem] rounded-xl bg-surface-container-low border border-outline-variant/30 px-3 py-2.5 text-sm text-on-surface" />
+        <input value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="Email" type="email" required className="flex-1 min-w-[12rem] rounded-xl bg-surface-container-low border border-outline-variant/30 px-3 py-2.5 text-sm text-on-surface" />
+        <button disabled={!!busy} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-sm font-bold disabled:opacity-50">
+          {busy === "new" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Send invite
+        </button>
+      </form>
+
+      {notice?.success && (
+        <div className="rounded-xl px-4 py-3 text-sm bg-green-500/10 text-green-800 dark:text-green-300 space-y-2">
+          <div className="flex justify-between gap-2">
+            <p>
+              Invited {notice.invited}. Emailed {notice.emailed}.
+              {notice.links.length > 0 && " Some emails didn't send. Copy these links and send them by WhatsApp instead:"}
+            </p>
+            <button onClick={() => setNotice(null)} aria-label="Dismiss"><X className="w-4 h-4" /></button>
+          </div>
+          {notice.links.map((l) => (
+            <div key={l.email} className="flex items-center gap-2 text-xs">
+              <span className="font-bold">{l.email}</span>
+              <code className="flex-1 truncate bg-white/50 dark:bg-black/20 rounded px-2 py-1">{l.link}</code>
+              <button onClick={() => navigator.clipboard.writeText(l.link)} className="p-1 hover:text-primary" aria-label="Copy link"><Copy className="w-3.5 h-3.5" /></button>
+            </div>
+          ))}
+          {notice.links[0]?.error && <p className="text-xs opacity-80">Email error: {notice.links[0].error}</p>}
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-2">
         <div className="flex-1 min-w-[14rem] flex items-center gap-2 rounded-xl bg-surface-container-low border border-outline-variant/30 px-3">
           <Search className="w-4 h-4 text-on-surface-variant" />
@@ -111,6 +176,14 @@ export default function WaitlistManager() {
           <option value="waiting">Not invited yet</option>
           <option value="invited">Invited</option>
         </select>
+        {(() => {
+          const pending = visible.filter((r) => !r.invited_at).slice(0, 50);
+          return (
+            <button onClick={() => sendInvites(pending)} disabled={!!busy || !pending.length} className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-primary text-primary text-sm font-bold disabled:opacity-40" title="Emails the first 50 people shown who haven't been invited">
+              {busy === "bulk" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Invite {pending.length} not yet invited
+            </button>
+          );
+        })()}
       </div>
 
       {err && <p className="rounded-xl px-4 py-3 text-sm bg-red-500/10 text-red-600">{err}</p>}
@@ -152,9 +225,15 @@ export default function WaitlistManager() {
                   </td>
                   <td className="p-3 text-xs text-on-surface-variant whitespace-nowrap">{fmt(r.created_at)}</td>
                   <td className="p-3 text-right whitespace-nowrap">
-                    <button onClick={() => setInvited(r, !r.invited_at)} disabled={busy === r.id} className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold mr-1 disabled:opacity-50 ${r.invited_at ? "bg-green-500/10 text-green-700" : "bg-surface-container-high text-on-surface"}`} title={r.invited_at ? `Invited ${fmt(r.invited_at)} (click to undo)` : "Mark as invited"}>
-                      <Check className="w-3.5 h-3.5" /> {r.invited_at ? "Invited" : "Mark invited"}
+                    <button onClick={() => sendInvites([r])} disabled={!!busy} className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold mr-1 disabled:opacity-50 ${r.invited_at ? "bg-green-500/10 text-green-700" : "bg-primary text-on-primary"}`} title={r.invited_at ? `Invited ${fmt(r.invited_at)}. Click to email the link again.` : "Email them a personal sign-up link"}>
+                      {busy === r.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : r.invited_at ? <Check className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
+                      {r.invited_at ? "Invited · resend" : "Send invite"}
                     </button>
+                    {r.invited_at && (
+                      <button onClick={() => confirm(`Cancel ${r.full_name}'s invite? Their sign-up link will stop working.`) && setInvited(r, false)} disabled={!!busy} className="p-1.5 text-on-surface-variant hover:text-amber-600 disabled:opacity-50" title="Cancel invite" aria-label="Cancel invite">
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
                     <button onClick={() => remove(r)} disabled={busy === r.id} className="p-1.5 text-on-surface-variant hover:text-red-600 disabled:opacity-50" aria-label="Remove">
                       <Trash2 className="w-4 h-4" />
                     </button>

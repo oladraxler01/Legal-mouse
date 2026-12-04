@@ -1,5 +1,6 @@
 "use client";
 
+import { SIGNUP_HREF, WAITLIST_MODE } from "@/lib/waitlistMode";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
@@ -39,10 +40,10 @@ export default function HeroSection() {
         </motion.p>
         <motion.div variants={fadeUp} className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
           <Link
-            href="/register"
+            href={SIGNUP_HREF}
             className="bg-gradient-to-br from-primary to-primary-container text-white font-label text-base font-semibold py-4 px-8 rounded-md hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
           >
-            Start Learning Free
+            {WAITLIST_MODE ? "Join the Waitlist" : "Start Learning Free"}
             <ArrowRight className="h-5 w-5" />
           </Link>
         </motion.div>

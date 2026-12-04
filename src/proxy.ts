@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/auth-helpers-nextjs";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ADMIN_COOKIE, verifyAdminToken } from "@/lib/adminSession";
+import { WAITLIST_MODE } from "@/lib/waitlistMode";
 
 export async function proxy(req: NextRequest) {
   const res = NextResponse.next();
@@ -76,6 +77,11 @@ export async function proxy(req: NextRequest) {
     const loginUrl = new URL("/login", req.url);
     loginUrl.searchParams.set("next", pathname + url.search);
     return NextResponse.redirect(loginUrl);
+  }
+
+  // Invite-only sign-up: /register without a personal invite link goes to the waitlist.
+  if (WAITLIST_MODE && pathname.startsWith("/register") && !session && !url.searchParams.get("invite")) {
+    return NextResponse.redirect(new URL("/waitlist", req.url));
   }
 
   if (isAuthRoute && session) {

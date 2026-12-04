@@ -1,5 +1,6 @@
 "use client";
 
+import { SIGNUP_HREF, WAITLIST_MODE } from "@/lib/waitlistMode";
 import Link from "next/link";
 import { motion } from "framer-motion";
 
@@ -37,10 +38,10 @@ export default function FinalCTA() {
         </motion.p>
         <motion.div variants={fadeUp}>
           <Link
-            href="/register"
+            href={SIGNUP_HREF}
             className="inline-block bg-gradient-to-br from-primary to-primary-container text-white font-label text-lg font-semibold py-4 px-10 rounded-md hover:opacity-90 shadow-ambient transition-all"
           >
-            Create Your Account
+            {WAITLIST_MODE ? "Join the Waitlist" : "Create Your Account"}
           </Link>
         </motion.div>
       </motion.div>

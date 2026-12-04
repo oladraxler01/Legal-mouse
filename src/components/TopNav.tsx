@@ -1,5 +1,6 @@
 "use client";
 
+import { SIGNUP_HREF } from "@/lib/waitlistMode";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -85,7 +86,7 @@ export default function TopNav() {
             Login
           </Link>
           <Link
-            href="/register"
+            href={SIGNUP_HREF}
             className="hidden md:block bg-[#7f22ce] text-white px-5 py-2.5 rounded text-sm font-semibold hover:bg-[#6b21a8] transition-colors shadow-sm"
           >
             Get Started
@@ -123,7 +124,7 @@ export default function TopNav() {
           <Link href="/login" onClick={() => setMobileOpen(false)} className="block text-primary font-label font-semibold py-2">
             Log In
           </Link>
-          <Link href="/register" onClick={() => setMobileOpen(false)} className="block bg-gradient-to-br from-primary to-primary-container text-white font-label font-semibold py-3 px-6 rounded-md text-center">
+          <Link href={SIGNUP_HREF} onClick={() => setMobileOpen(false)} className="block bg-gradient-to-br from-primary to-primary-container text-white font-label font-semibold py-3 px-6 rounded-md text-center">
             Get Started
           </Link>
         </div>

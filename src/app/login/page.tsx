@@ -1,5 +1,6 @@
 "use client";
 
+import { SIGNUP_HREF, WAITLIST_MODE } from "@/lib/waitlistMode";
 import Link from "next/link";
 import { Mail, Lock, Eye, EyeOff, Quote, ArrowRight } from "lucide-react";
 import { Suspense, useState } from "react";
@@ -181,8 +182,8 @@ function LoginForm() {
           <div className="mt-10 text-center">
             <p className="font-body text-on-surface-variant">
               Don&apos;t have an account? 
-              <Link className="font-label font-bold text-primary hover:text-primary-container transition-colors ml-2" href="/register">
-                Request Institutional Access
+              <Link className="font-label font-bold text-primary hover:text-primary-container transition-colors ml-2" href={SIGNUP_HREF}>
+                {WAITLIST_MODE ? "Join the waitlist" : "Create an account"}
               </Link>
             </p>
           </div>

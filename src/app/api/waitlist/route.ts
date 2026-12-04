@@ -1,4 +1,6 @@
 import { getAdminSupabase } from "@/lib/supabaseAdmin";
+import { sendEmail } from "@/lib/email";
+import { waitlistConfirmationEmail } from "@/lib/emailTemplates";
 
 export const runtime = "nodejs";
 
@@ -43,5 +45,9 @@ export async function POST(req: Request) {
     return Response.json({ error: "We couldn't add you just now. Please try again." }, { status: 500 });
   }
   const { count } = await admin.from("waitlist").select("id", { count: "exact", head: true });
-  return Response.json({ ok: true, position: count ?? null });
+  // Confirmation email. A failure here never blocks the sign-up.
+  const mail = waitlistConfirmationEmail({ name: full_name, position: count ?? null });
+  const sent = await sendEmail({ to: email, ...mail });
+  if (!sent.ok) console.error("Waitlist confirmation email not sent:", sent.error);
+  return Response.json({ ok: true, position: count ?? null, emailed: sent.ok });
 }
