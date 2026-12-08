@@ -1,8 +1,8 @@
 "use client";
 
 // "Take a peek inside": tabbed, auto-advancing mini demos of each feature.
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useInView } from "framer-motion";
 import { AlertTriangle, Bot, BookOpenCheck, Check, Gavel, GraduationCap, Landmark, Mic, Search, UsersRound } from "lucide-react";
 import { Typewriter } from "./fx";
 
@@ -217,7 +217,13 @@ const DEMOS: Record<(typeof TABS)[number]["id"], () => React.ReactElement> = {
 
 export default function FeaturePeek() {
   const [active, setActive] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [hover, setHover] = useState(false);
+  // Only play while on screen, so nothing animates in the background while people scroll elsewhere.
+  const box = useRef<HTMLDivElement>(null);
+  const onScreen = useInView(box, { margin: "-80px" });
+  // Mount the demo just before it scrolls into view and keep it, so the page never jumps.
+  const seen = useInView(box, { once: true, margin: "300px" });
+  const paused = hover || !onScreen;
   useEffect(() => {
     if (paused) return;
     const t = setTimeout(() => setActive((a) => (a + 1) % TABS.length), DURATION);
@@ -227,7 +233,7 @@ export default function FeaturePeek() {
   const Demo = DEMOS[tab.id];
 
   return (
-    <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-8 lg:gap-12 items-center" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+    <div ref={box} className="grid lg:grid-cols-[0.9fr_1.1fr] gap-8 lg:gap-12 items-center" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <div className="flex lg:flex-col gap-2 overflow-x-auto pb-2 lg:pb-0 -mx-6 px-6 lg:mx-0 lg:px-0 snap-x">
         {TABS.map((t, i) => {
           const on = i === active;
@@ -258,7 +264,7 @@ export default function FeaturePeek() {
         <div className="absolute -inset-6 bg-gradient-to-br from-primary/20 via-fuchsia-400/10 to-transparent blur-3xl rounded-full" aria-hidden />
         <AnimatePresence mode="wait">
           <motion.div key={tab.id} className="relative h-full" initial={{ opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -12, scale: 0.98 }} transition={{ duration: 0.4, ease }}>
-            <Demo />
+            {seen ? <Demo /> : <div className="h-[23rem]" />}
           </motion.div>
         </AnimatePresence>
         <p className="lg:hidden relative mt-4 text-sm text-on-surface-variant text-center">{tab.blurb}</p>

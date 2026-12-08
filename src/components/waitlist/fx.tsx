@@ -131,9 +131,11 @@ export function Confetti({ count = 46 }: { count?: number }) {
 /** Infinite horizontal ticker. */
 export function Marquee({ items, className }: { items: string[]; className?: string }) {
   const row = [...items, ...items];
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, { margin: "100px" }); // only animate while on screen
   return (
-    <div className={`relative overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_10%,black_90%,transparent)] ${className || ""}`}>
-      <motion.div className="flex w-max gap-3" animate={{ x: ["0%", "-50%"] }} transition={{ duration: 38, ease: "linear", repeat: Infinity }}>
+    <div ref={ref} className={`relative overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_10%,black_90%,transparent)] ${className || ""}`}>
+      <motion.div className="flex w-max gap-3" animate={inView ? { x: ["0%", "-50%"] } : undefined} transition={{ duration: 38, ease: "linear", repeat: Infinity }}>
         {row.map((t, i) => (
           <span key={i} className="whitespace-nowrap rounded-full border border-outline-variant/30 bg-surface-container-lowest px-4 py-2 text-sm font-semibold text-on-surface-variant">
             {t}
