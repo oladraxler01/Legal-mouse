@@ -103,9 +103,9 @@ function TrialsDemo() {
       <motion.div {...pop(1.9)} className="mt-4 flex items-center gap-3 rounded-xl bg-surface-container-low px-3 py-2.5">
         <Mic className="w-4 h-4 text-primary" />
         <span className="text-xs text-on-surface-variant">Prosecution is speaking</span>
-        <div className="ml-auto flex items-end gap-0.5 h-4">
+        <div className="ml-auto flex items-stretch gap-0.5 h-4">
           {[0, 1, 2, 3, 4].map((b) => (
-            <motion.span key={b} className="w-1 rounded-full bg-primary" animate={{ height: ["30%", "100%", "45%", "80%", "30%"] }} transition={{ duration: 0.9, repeat: Infinity, delay: b * 0.12 }} />
+            <motion.span key={b} className="w-1 h-full rounded-full bg-primary origin-bottom" animate={{ scaleY: [0.3, 1, 0.45, 0.8, 0.3] }} transition={{ duration: 0.9, repeat: Infinity, delay: b * 0.12 }} />
           ))}
         </div>
       </motion.div>
@@ -195,7 +195,7 @@ function GroupsDemo() {
           <span className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center"><Mic className="w-4 h-4" /></span>
           <div className="flex items-center gap-0.5 h-6 flex-1">
             {Array.from({ length: 26 }, (_, b) => (
-              <motion.span key={b} className="flex-1 rounded-full bg-primary/60" initial={{ height: "15%" }} animate={{ height: ["15%", `${30 + ((b * 37) % 70)}%`, "20%"] }} transition={{ delay: 1.9 + b * 0.03, duration: 1.2, repeat: Infinity, repeatType: "mirror" }} />
+              <motion.span key={b} className="flex-1 h-full rounded-full bg-primary/60" initial={{ scaleY: 0.15 }} animate={{ scaleY: [0.15, (30 + ((b * 37) % 70)) / 100, 0.2] }} transition={{ delay: 1.9 + b * 0.03, duration: 1.2, repeat: Infinity, repeatType: "mirror" }} />
             ))}
           </div>
           <span className="text-xs font-bold text-on-surface-variant">0:42</span>

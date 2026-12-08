@@ -53,9 +53,9 @@ export function WordRotator({ words, className, interval = 2400 }: { words: stri
         <motion.span
           key={words[i]}
           className={`col-start-1 row-start-1 ${className || ""}`}
-          initial={{ y: "100%", opacity: 0, filter: "blur(6px)" }}
-          animate={{ y: "0%", opacity: 1, filter: "blur(0px)" }}
-          exit={{ y: "-100%", opacity: 0, filter: "blur(6px)" }}
+          initial={{ y: "100%", opacity: 0 }}
+          animate={{ y: "0%", opacity: 1 }}
+          exit={{ y: "-100%", opacity: 0 }}
           transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
         >
           {words[i]}

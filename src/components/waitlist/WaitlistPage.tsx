@@ -5,12 +5,9 @@ import {
   AnimatePresence,
   MotionConfig,
   motion,
-  useMotionTemplate,
   useMotionValueEvent,
-  useMotionValue,
   useScroll,
   useSpring,
-  useTransform,
 } from "framer-motion";
 import {
   ArrowLeft,
@@ -123,12 +120,12 @@ function JoinCard() {
       initial={{ opacity: 0, y: 40, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.8, delay: 0.25, ease }}
-      className="relative scroll-mt-28 rounded-[1.75rem] p-[1.5px] overflow-hidden shadow-2xl shadow-black/40"
+      className="relative scroll-mt-28 rounded-[1.75rem] p-[1.5px] overflow-hidden shadow-2xl shadow-black/40 bg-gradient-to-br from-fuchsia-300/70 via-white/20 to-purple-300/70 lg:bg-none"
     >
       {/* Spinning glow border */}
       <motion.div
         aria-hidden
-        className="absolute -inset-[60%] bg-[conic-gradient(from_0deg,transparent_0deg,#c084fc_60deg,#f0abfc_90deg,transparent_150deg,transparent_360deg)]"
+        className="hidden lg:block absolute -inset-[60%] will-change-transform bg-[conic-gradient(from_0deg,transparent_0deg,#c084fc_60deg,#f0abfc_90deg,transparent_150deg,transparent_360deg)]"
         animate={{ rotate: 360 }}
         transition={{ duration: 6, repeat: Infinity, ease: "linear" }}
       />
@@ -309,44 +306,27 @@ const FLOATERS = [
 ];
 
 function Hero({ count }: { count: number | null }) {
-  const ref = useRef<HTMLElement>(null);
-  const mx = useMotionValue(50);
-  const my = useMotionValue(30);
-  const glow = useMotionTemplate`radial-gradient(600px circle at ${mx}% ${my}%, rgba(240,171,252,0.18), transparent 60%)`;
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const textY = useTransform(scrollYProgress, [0, 1], [0, 80]);
-  const blobY = useTransform(scrollYProgress, [0, 1], [0, 160]);
 
   return (
-    <section
-      ref={ref}
-      className="relative overflow-hidden"
-      onMouseMove={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        mx.set(((e.clientX - r.left) / r.width) * 100);
-        my.set(((e.clientY - r.top) / r.height) * 100);
-      }}
-    >
+    <section className="relative overflow-hidden">
       <div className="absolute inset-0 bg-gradient-to-br from-[#1f0738] via-[#4b1080] to-[#7f22ce]" />
-      {/* Drifting colour blobs */}
-      <motion.div style={{ y: blobY }} className="absolute inset-0" aria-hidden>
-        <motion.div className="absolute -top-40 -right-40 w-[38rem] h-[38rem] rounded-full bg-fuchsia-400/25 blur-3xl" animate={{ x: [0, -60, 20, 0], y: [0, 40, -20, 0], scale: [1, 1.1, 0.95, 1] }} transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }} />
-        <motion.div className="absolute -bottom-48 -left-32 w-[32rem] h-[32rem] rounded-full bg-indigo-400/25 blur-3xl" animate={{ x: [0, 70, -10, 0], y: [0, -50, 20, 0] }} transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }} />
-        <motion.div className="absolute top-1/3 left-1/3 w-[22rem] h-[22rem] rounded-full bg-purple-300/15 blur-3xl" animate={{ x: [0, 50, -40, 0], y: [0, 30, 50, 0] }} transition={{ duration: 16, repeat: Infinity, ease: "easeInOut" }} />
-      </motion.div>
-      {/* Cursor glow */}
-      <motion.div className="absolute inset-0" style={{ background: glow }} aria-hidden />
+      {/* Colour glows (static: moving large blurred layers made scrolling stutter) */}
+      <div className="absolute inset-0 pointer-events-none" aria-hidden>
+        <div className="absolute -top-40 -right-40 w-[38rem] h-[38rem] rounded-full bg-fuchsia-400/25 blur-3xl" />
+        <div className="absolute -bottom-48 -left-32 w-[32rem] h-[32rem] rounded-full bg-indigo-400/25 blur-3xl" />
+        <div className="absolute top-1/3 left-1/3 w-[22rem] h-[22rem] rounded-full bg-purple-300/15 blur-3xl" />
+      </div>
       {/* Fine grid */}
       <div className="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(white_1px,transparent_1px),linear-gradient(90deg,white_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" aria-hidden />
       {/* Floating legal icons */}
       {FLOATERS.map(({ Icon, cls, d }, i) => (
-        <motion.div key={i} className={`absolute hidden md:block text-white/15 ${cls}`} initial={{ opacity: 0 }} animate={{ opacity: 1, y: [0, -18, 0], rotate: [0, i % 2 ? 8 : -8, 0] }} transition={{ opacity: { delay: 0.6 + d * 0.2, duration: 1 }, y: { duration: 6 + i, repeat: Infinity, ease: "easeInOut", delay: d }, rotate: { duration: 7 + i, repeat: Infinity, ease: "easeInOut", delay: d } }} aria-hidden>
+        <motion.div key={i} className={`absolute hidden xl:block text-white/15 pointer-events-none ${cls}`} initial={{ opacity: 0 }} animate={{ opacity: 1, y: [0, -14, 0] }} transition={{ opacity: { delay: 0.6 + d * 0.2, duration: 1 }, y: { duration: 7 + i, repeat: Infinity, ease: "easeInOut", delay: d } }} aria-hidden>
           <Icon className="w-full h-full" strokeWidth={1.4} />
         </motion.div>
       ))}
 
       <div className="relative max-w-7xl mx-auto px-6 md:px-8 pt-14 pb-20 md:pt-20 md:pb-28 grid lg:grid-cols-[1.05fr_1fr] gap-12 items-center">
-        <motion.div style={{ y: textY }} className="text-white">
+        <div className="text-white">
           <motion.span initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/20 backdrop-blur px-4 py-1.5 text-xs font-bold tracking-wide">
             <span className="relative flex w-2 h-2">
               <span className="absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75 animate-ping" />
@@ -357,7 +337,7 @@ function Hero({ count }: { count: number | null }) {
 
           <h1 className="font-headline text-[2.15rem] sm:text-5xl leading-[1.08] md:text-6xl font-extrabold tracking-tight mt-6 mb-6">
             {["Study", "law", "the", "way"].map((w, i) => (
-              <motion.span key={w} className="inline-block mr-[0.25em]" initial={{ opacity: 0, y: 30, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ delay: 0.1 + i * 0.07, duration: 0.6, ease }}>
+              <motion.span key={w} className="inline-block mr-[0.25em]" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.07, duration: 0.6, ease }}>
                 {w}
               </motion.span>
             ))}
@@ -409,7 +389,7 @@ function Hero({ count }: { count: number | null }) {
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.4 }} className="hidden lg:flex items-center gap-3 mt-8 text-sm text-white/65">
             <ShieldCheck className="w-5 h-5" /> Your details are private and only used to give you access.
           </motion.div>
-        </motion.div>
+        </div>
 
         <JoinCard />
       </div>
@@ -502,7 +482,10 @@ export default function WaitlistPage() {
   const progress = useSpring(scrollYProgress, { stiffness: 200, damping: 40 });
   const heroEnd = useRef<HTMLDivElement>(null);
   const [pastHero, setPastHero] = useState(false);
-  useMotionValueEvent(scrollY, "change", (v) => setPastHero(v > (heroEnd.current?.offsetTop ?? 800) - 200));
+  useMotionValueEvent(scrollY, "change", (v) => {
+    const next = v > (heroEnd.current?.offsetTop ?? 800) - 200;
+    if (next !== pastHero) setPastHero(next);
+  });
 
   useEffect(() => {
     fetch("/api/waitlist")
@@ -572,8 +555,8 @@ export default function WaitlistPage() {
         {/* Final CTA */}
         <section className="px-6 md:px-8 py-20 md:py-28">
           <Reveal y={40} className="relative max-w-5xl mx-auto overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#1f0738] via-[#4b1080] to-[#7f22ce] px-8 py-14 md:p-16 text-center text-white shadow-2xl shadow-primary/30">
-            <motion.div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-fuchsia-400/30 blur-3xl" animate={{ scale: [1, 1.2, 1], x: [0, -30, 0] }} transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }} aria-hidden />
-            <motion.div className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-indigo-400/30 blur-3xl" animate={{ scale: [1, 1.15, 1], x: [0, 30, 0] }} transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }} aria-hidden />
+            <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-fuchsia-400/30 blur-3xl" aria-hidden />
+            <div className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-indigo-400/30 blur-3xl" aria-hidden />
             <div className="relative">
               <Scale className="w-10 h-10 mx-auto mb-5 text-white/80" strokeWidth={1.5} />
               <h2 className="font-headline text-3xl md:text-5xl font-extrabold tracking-tight mb-4">Your spot is waiting.</h2>

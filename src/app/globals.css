@@ -138,8 +138,10 @@
    Stop the page from bouncing or sliding sideways on phones; the app scrolls inside <main>. */
 html,
 body {
-  overflow-x: hidden;
-  overscroll-behavior: none;
+  /* clip (not hidden) so <body> doesn't become a second scroll container, which made
+     scrolling stick or stutter on phones and some laptops */
+  overflow-x: clip;
+  overscroll-behavior-x: none;
   -webkit-text-size-adjust: 100%;
 }
 
