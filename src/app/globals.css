@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* dark: styles follow the site's own theme toggle (the .dark class), not the phone's system setting.
+   Without this, a phone in dark mode got dark backgrounds with light-mode (dark) text: invisible typing. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ═══════════════════════════════════════════
    Legal Mouse — Material Design 3 Tokens
    Light / Dark mode via .dark class
@@ -34,6 +38,7 @@
 }
 
 .dark {
+  color-scheme: dark; /* native dropdowns, date pickers and scrollbars match */
   --surface-container-lowest: #0a0a0a;
   --surface-container-low: #121212;
   --surface-container: #1a1a1a;
