@@ -22,6 +22,8 @@ import {
   GraduationCap,
   Landmark,
   Loader2,
+  LogIn,
+  MailCheck,
   MessageCircle,
   Plus,
   Rocket,
@@ -29,6 +31,7 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  UserCheck,
   UsersRound,
 } from "lucide-react";
 import FeaturePeek from "./FeaturePeek";
@@ -79,6 +82,14 @@ const scrollToForm = () => document.getElementById("join")?.scrollIntoView({ beh
 
 /* ───────────────────────── Form ───────────────────────── */
 
+type Done = { status: "new" | "waiting" | "invited" | "account"; position: number | null; joinedAt: string | null };
+const asDone = (b: { already?: boolean; status?: string; position?: number | null; joinedAt?: string | null }): Done => ({
+  status: !b.already ? "new" : b.status === "account" || b.status === "invited" ? b.status : "waiting",
+  position: b.position ?? null,
+  joinedAt: b.joinedAt ?? null,
+});
+const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : null);
+
 function JoinCard() {
   const [f, setF] = useState({ full_name: "", email: "", phone: "", role: "student", institution: "", level: "", heard_from: "", website: "" });
   const [interests, setInterests] = useState<string[]>([]);
@@ -86,7 +97,7 @@ function JoinCard() {
   const [dir, setDir] = useState(1);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [done, setDone] = useState<{ position: number | null; already: boolean } | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
   const [copied, setCopied] = useState(false);
   const up = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const toggle = (i: string) => setInterests((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]));
@@ -99,13 +110,30 @@ function JoinCard() {
     e.preventDefault();
     setErr(null);
     // Step 1 only has the required fields, so the browser has already validated them.
-    if (step === 0) return go(1);
+    // Before step 2, check whether this email has already signed up so they don't fill the rest for nothing.
+    if (step === 0) {
+      setBusy(true);
+      const res = await fetch("/api/waitlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ check: true, email: f.email }) }).catch(() => null);
+      const body = res ? await res.json().catch(() => ({})) : {};
+      setBusy(false);
+      if (res && res.status === 400 && body.error) return setErr(body.error);
+      if (body.already) return setDone(asDone(body));
+      return go(1); // a failed check never blocks joining
+    }
     setBusy(true);
     const res = await fetch("/api/waitlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, interests }) });
     const body = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setErr(body.error || "Something went wrong. Please try again.");
-    setDone({ position: body.position ?? null, already: !!body.already });
+    setDone(asDone(body));
+  }
+
+  function resetEmail() {
+    setDone(null);
+    setErr(null);
+    setDir(-1);
+    setStep(0);
+    setF({ ...f, email: "" });
   }
 
   const slide = {
@@ -131,9 +159,51 @@ function JoinCard() {
       />
       <div className="relative rounded-[calc(1.75rem-1.5px)] bg-white dark:bg-zinc-950 p-6 md:p-8 overflow-hidden">
         <AnimatePresence mode="wait" initial={false}>
-          {done ? (
+          {done && done.status !== "new" ? (
+            <motion.div key="already" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.45, ease }} className="text-center py-6" role="status">
+              <motion.div initial={{ scale: 0, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 380, damping: 16 }} className="w-20 h-20 mx-auto mb-5 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                {done.status === "account" ? <LogIn className="w-9 h-9" /> : done.status === "invited" ? <MailCheck className="w-9 h-9" /> : <UserCheck className="w-9 h-9" />}
+              </motion.div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary mb-2">Already signed up</p>
+              <h2 className="font-headline text-2xl md:text-3xl font-bold mb-3 text-on-surface">
+                {done.status === "account" ? "You already have an account" : done.status === "invited" ? "You've already been invited" : "You're already on the waitlist"}
+              </h2>
+              <p className="text-on-surface-variant mb-5 leading-relaxed">
+                {done.status === "account" ? (
+                  <><b className="text-on-surface">{f.email}</b> is already registered on Legal Mouse. Log in to continue.</>
+                ) : done.status === "invited" ? (
+                  <>We&apos;ve already sent a personal sign-up link to <b className="text-on-surface">{f.email}</b>. Look for the email &ldquo;Your Legal Mouse access is ready&rdquo; (check spam too).</>
+                ) : (
+                  <><b className="text-on-surface">{f.email}</b> joined the waitlist{fmtDate(done.joinedAt) ? <> on {fmtDate(done.joinedAt)}</> : null}. There&apos;s nothing more to do: we&apos;ll email you the moment your access is ready.</>
+                )}
+              </p>
+              {done.status === "waiting" && done.position && (
+                <div className="inline-block rounded-2xl bg-primary/5 border border-primary/15 px-8 py-4 mb-5">
+                  <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Your place in line</p>
+                  <p className="font-headline text-5xl font-extrabold text-primary tracking-tight">#{done.position.toLocaleString()}</p>
+                </div>
+              )}
+              <div className="flex flex-col sm:flex-row gap-2 justify-center">
+                {done.status === "account" ? (
+                  <>
+                    <a href="/login" className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary text-white font-bold text-sm shadow-lg shadow-primary/25">
+                      <LogIn className="w-4 h-4" /> Log in
+                    </a>
+                    <a href="/forgot-password" className="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-surface-container-high font-bold text-sm text-on-surface">Forgot password?</a>
+                  </>
+                ) : (
+                  <a href={`https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-green-600 text-white font-bold text-sm">
+                    <MessageCircle className="w-4 h-4" /> Invite classmates
+                  </a>
+                )}
+              </div>
+              <button type="button" onClick={resetEmail} className="mt-5 text-sm font-bold text-primary hover:underline underline-offset-4">
+                Use a different email
+              </button>
+            </motion.div>
+          ) : done ? (
             <motion.div key="done" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease }} className="relative text-center py-6">
-              {!done.already && <Confetti />}
+              <Confetti />
               <div className="relative w-20 h-20 mx-auto mb-5">
                 <motion.div className="absolute inset-0 rounded-full bg-green-500/15" initial={{ scale: 0 }} animate={{ scale: [0, 1.25, 1] }} transition={{ duration: 0.6, ease }} />
                 <svg viewBox="0 0 52 52" className="relative w-20 h-20 text-green-600">
@@ -141,7 +211,7 @@ function JoinCard() {
                 </svg>
               </div>
               <motion.h2 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="font-headline text-2xl md:text-3xl font-bold mb-3 text-on-surface">
-                {done.already ? "You're already on the list" : "You're on the list!"}
+                You&apos;re on the list!
               </motion.h2>
               {done.position && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }} className="inline-block rounded-2xl bg-primary/5 border border-primary/15 px-8 py-4 mb-4">
@@ -282,7 +352,7 @@ function JoinCard() {
                 <motion.button whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.98 }} disabled={busy} className="group relative flex-1 flex items-center justify-center gap-2 overflow-hidden bg-gradient-to-br from-primary to-primary-container text-white font-bold py-3.5 rounded-xl shadow-lg shadow-primary/30 disabled:opacity-60">
                   <span className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-white/25 to-transparent" />
                   {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                  {busy ? "Joining…" : step === 0 ? "Continue" : "Get early access"}
+                  {busy ? (step === 0 ? "Checking…" : "Joining…") : step === 0 ? "Continue" : "Get early access"}
                   {!busy && <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />}
                 </motion.button>
               </div>
