@@ -689,6 +689,7 @@ export interface WaitlistEntry {
   interests: string[];
   heard_from: string | null;
   invited_at: string | null;
+  invite_token?: string | null;
   created_at: string;
 }
 
@@ -697,7 +698,7 @@ export async function listWaitlistAction(): Promise<{ rows: WaitlistEntry[]; err
     if (!(await isAdmin())) return { rows: [], error: "Not authorised." };
     const { data, error } = await getAdminSupabase()
       .from("waitlist")
-      .select("id, full_name, email, phone, role, institution, level, interests, heard_from, invited_at, created_at")
+      .select("id, full_name, email, phone, role, institution, level, interests, heard_from, invited_at, invite_token, created_at")
       .order("created_at", { ascending: false })
       .limit(5000);
     if (error) return { rows: [], error: error.code === "42P01" || error.code === "PGRST205" ? "Run supabase/migrations/20261204_waitlist.sql in Supabase to create the waitlist." : error.message };
@@ -805,5 +806,33 @@ export async function inviteByEmailAction(fullName: string, email: string): Prom
     return { ...res, entry: { ...(entry as WaitlistEntry), invited_at: res.invitedAt || null } };
   } catch (err) {
     return { ...empty, error: (err as Error).message };
+  }
+}
+
+// -------------------------------------------------------------
+// Email diagnostics for the Waitlist tab
+// -------------------------------------------------------------
+
+export async function emailStatusAction(): Promise<{ configured: boolean; via: string; from: string | null; missing: string[] } | null> {
+  if (!(await isAdmin())) return null;
+  const { emailSetup } = await import("@/lib/email");
+  return emailSetup();
+}
+
+export async function sendTestEmailAction(to: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (!(await isAdmin())) return { success: false, error: "Not authorised." };
+    const email = to.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { success: false, error: "Enter a valid email address." };
+    const { sendEmail, SITE_URL } = await import("@/lib/email");
+    const res = await sendEmail({
+      to: email,
+      subject: "Legal Mouse test email",
+      text: `This is a test from the Legal Mouse admin page. If you can read this, invite emails are working. ${SITE_URL}`,
+      html: `<p>This is a test from the Legal Mouse admin page.</p><p>If you can read this, invite emails are working.</p><p><a href="${SITE_URL}">${SITE_URL}</a></p>`,
+    });
+    return res.ok ? { success: true } : { success: false, error: res.error };
+  } catch (err) {
+    return { success: false, error: (err as Error).message };
   }
 }

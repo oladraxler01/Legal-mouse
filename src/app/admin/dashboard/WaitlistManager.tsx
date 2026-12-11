@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, Download, Loader2, Mail, Phone, Search, Send, Trash2, UserPlus, X } from "lucide-react";
-import { deleteWaitlistAction, inviteByEmailAction, listWaitlistAction, markWaitlistInvitedAction, sendWaitlistInvitesAction, type InviteResult, type WaitlistEntry } from "@/app/actions/admin";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Check, Copy, Download, Link2, Loader2, Mail, Phone, Search, Send, Trash2, UserPlus, X } from "lucide-react";
+import { deleteWaitlistAction, emailStatusAction, inviteByEmailAction, sendTestEmailAction, listWaitlistAction, markWaitlistInvitedAction, sendWaitlistInvitesAction, type InviteResult, type WaitlistEntry } from "@/app/actions/admin";
 
 const ROLE_LABEL: Record<string, string> = { student: "Student", lecturer: "Lecturer", lawyer: "Lawyer", other: "Other" };
 const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -25,13 +25,44 @@ export default function WaitlistManager() {
   const [notice, setNotice] = useState<InviteResult | null>(null);
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
+  const [mail, setMail] = useState<Awaited<ReturnType<typeof emailStatusAction>>>(null);
+  const [testTo, setTestTo] = useState("");
+  const [test, setTest] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    listWaitlistAction().then((r) => {
+  function reload() {
+    return listWaitlistAction().then((r) => {
       setRows(r.rows);
       setErr(r.error || null);
     });
+  }
+
+  useEffect(() => {
+    reload();
+    emailStatusAction().then(setMail);
   }, []);
+
+  // Bring the result into view, so it isn't missed on a phone.
+  useEffect(() => {
+    if (notice) noticeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [notice]);
+
+  async function copyLink(r: WaitlistEntry) {
+    if (!r.invite_token) return;
+    await navigator.clipboard.writeText(`${window.location.origin}/register?invite=${r.invite_token}`);
+    setCopied(r.id);
+    setTimeout(() => setCopied((c) => (c === r.id ? null : c)), 2000);
+  }
+
+  async function sendTest(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy("test");
+    setTest(null);
+    const res = await sendTestEmailAction(testTo);
+    setBusy(null);
+    setTest(res.success ? { ok: true, msg: `Sent to ${testTo.trim()}. If it isn't in the inbox within a minute, check Spam and Promotions.` } : { ok: false, msg: res.error || "Couldn't send." });
+  }
 
   const visible = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -61,6 +92,7 @@ export default function WaitlistManager() {
     if (!res.success) return setErr(res.error || "Couldn't send the invite.");
     setErr(null);
     setRows((cur) => (cur || []).map((x) => (ids.includes(x.id) ? { ...x, invited_at: res.invitedAt || new Date().toISOString() } : x)));
+    reload(); // picks up the new sign-up links for "Copy link"
   }
 
   async function sendInvites(list: WaitlistEntry[]) {
@@ -130,6 +162,31 @@ export default function WaitlistManager() {
         ))}
       </div>
 
+      {mail && (
+        <div className={`rounded-2xl border p-4 space-y-3 ${mail.configured ? "border-outline-variant/20 bg-surface-container" : "border-amber-500/40 bg-amber-500/10"}`}>
+          <div className="flex items-start gap-2">
+            {mail.configured ? <Mail className="w-4 h-4 mt-0.5 text-primary shrink-0" /> : <AlertTriangle className="w-4 h-4 mt-0.5 text-amber-600 shrink-0" />}
+            <div className="text-sm">
+              {mail.configured ? (
+                <p className="text-on-surface"><span className="font-bold">Email is set up</span> via {mail.via}, sending as {mail.from}.</p>
+              ) : (
+                <p className="text-on-surface">
+                  <span className="font-bold">Invite emails can&apos;t be sent yet.</span> In Vercel → Settings → Environment Variables, add {mail.missing.join(" and ")}, then redeploy. Until then, use <span className="font-bold">Copy link</span> on each invited person and send it by WhatsApp.
+                </p>
+              )}
+              <p className="text-xs text-on-surface-variant">Not sure it works? Send yourself a test. Invites from Gmail often land in Spam or Promotions, so ask people to check there.</p>
+            </div>
+          </div>
+          <form onSubmit={sendTest} className="flex flex-wrap gap-2">
+            <input value={testTo} onChange={(e) => setTestTo(e.target.value)} type="email" required placeholder="Your email" className="flex-1 min-w-[12rem] rounded-xl bg-surface-container-low border border-outline-variant/30 px-3 py-2 text-sm text-on-surface" />
+            <button disabled={!!busy} className="flex items-center gap-2 px-4 py-2 rounded-xl border border-primary text-primary text-sm font-bold disabled:opacity-50">
+              {busy === "test" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Send test email
+            </button>
+          </form>
+          {test && <p className={`text-sm rounded-lg px-3 py-2 ${test.ok ? "bg-green-500/10 text-green-800 dark:text-green-300" : "bg-red-500/10 text-red-700 dark:text-red-300"}`}>{test.ok ? "✓ " : "✗ "}{test.msg}</p>}
+        </div>
+      )}
+
       <form onSubmit={inviteNew} className="rounded-2xl border border-outline-variant/20 bg-surface-container p-4 flex flex-wrap items-end gap-2">
         <div className="w-full">
           <p className="font-bold text-on-surface flex items-center gap-2"><UserPlus className="w-4 h-4 text-primary" /> Invite someone directly</p>
@@ -143,10 +200,10 @@ export default function WaitlistManager() {
       </form>
 
       {notice?.success && (
-        <div className="rounded-xl px-4 py-3 text-sm bg-green-500/10 text-green-800 dark:text-green-300 space-y-2">
+        <div ref={noticeRef} className="scroll-mt-24 rounded-xl px-4 py-3 text-sm bg-green-500/10 text-green-800 dark:text-green-300 space-y-2">
           <div className="flex justify-between gap-2">
             <p>
-              Invited {notice.invited}. Emailed {notice.emailed}.
+              {notice.emailed === notice.invited ? `✓ Invite emailed to ${notice.invited === 1 ? "them" : `all ${notice.invited}`}. Ask them to check Spam/Promotions if it isn't in their inbox.` : `Invited ${notice.invited}. Emailed ${notice.emailed}.`}
               {notice.links.length > 0 && " Some emails didn't send. Copy these links and send them by WhatsApp instead:"}
             </p>
             <button onClick={() => setNotice(null)} aria-label="Dismiss"><X className="w-4 h-4" /></button>
@@ -229,6 +286,12 @@ export default function WaitlistManager() {
                       {busy === r.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : r.invited_at ? <Check className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
                       {r.invited_at ? "Invited · resend" : "Send invite"}
                     </button>
+                    {r.invited_at && r.invite_token && (
+                      <button onClick={() => copyLink(r)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold mr-1 bg-surface-container-high text-on-surface hover:text-primary" title="Copy their personal sign-up link to send by WhatsApp">
+                        {copied === r.id ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                        {copied === r.id ? "Copied" : "Copy link"}
+                      </button>
+                    )}
                     {r.invited_at && (
                       <button onClick={() => confirm(`Cancel ${r.full_name}'s invite? Their sign-up link will stop working.`) && setInvited(r, false)} disabled={!!busy} className="p-1.5 text-on-surface-variant hover:text-amber-600 disabled:opacity-50" title="Cancel invite" aria-label="Cancel invite">
                         <X className="w-4 h-4" />
