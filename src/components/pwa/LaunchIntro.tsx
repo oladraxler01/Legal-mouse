@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { markSvg } from "./mark";
 
 /*
  * Launch intro for the installed app: a blank page, a mouse runs in, takes the page corner
- * in its mouth and turns the page like a book, revealing the purple Legal Mouse screen.
+ * in its mouth and turns the page like a book, revealing the Legal Mouse loading screen.
  * A script in the root layout adds the `lm-intro` class to <html> before first paint (installed
  * app only, once per launch, never with "reduce motion"), so the overlay shows instantly.
  */
@@ -92,8 +91,7 @@ function scene(t: number, W: number, H: number) {
 export default function LaunchIntro() {
   const root = useRef<HTMLDivElement>(null);
   const layer = useRef<SVGGElement>(null);
-  const logo = useRef<SVGSVGElement>(null);
-  const glow = useRef<HTMLDivElement>(null);
+  const logo = useRef<HTMLImageElement>(null);
   const word = useRef<HTMLDivElement>(null);
   const tag = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -110,15 +108,9 @@ export default function LaunchIntro() {
       const W = window.innerWidth, H = window.innerHeight;
       if (layer.current) layer.current.innerHTML = scene(t, W, H);
       const lg = cl((t - 1.55) / 0.7), wd = cl((t - 1.85) / 0.6);
-      const tilt = t > 2.4 ? 7 * Math.sin((t - 2.4) * Math.PI * 1.25) * cl((t - 2.4) / 0.5) : 0;
       if (logo.current) {
-        logo.current.innerHTML = markSvg("#fff", tilt);
         logo.current.style.opacity = String(lg);
         logo.current.style.transform = `scale(${0.6 + 0.4 * eb(lg)})`;
-      }
-      if (glow.current) {
-        glow.current.style.opacity = String(lg);
-        glow.current.style.transform = `translate(-50%,-62%) scale(${0.7 + 0.3 * eo(lg)})`;
       }
       if (word.current) {
         word.current.style.opacity = String(wd);
@@ -138,25 +130,25 @@ export default function LaunchIntro() {
 
   return (
     <div ref={root} id="lm-intro" aria-hidden="true" className="fixed inset-0 z-[20000] overflow-hidden font-body">
-      <div className="absolute inset-0" style={{ background: "radial-gradient(120vw 60vh at 50% 36%,#8b2ff0 0%,#6e00c1 34%,#3b0a74 68%,#14052b 100%)" }} />
       <div
-        ref={glow}
-        className="absolute left-1/2 top-[40%] w-[394px] h-[394px] rounded-full"
-        style={{ opacity: 0, background: "radial-gradient(circle,#c084fc55 0%,#a855f71f 42%,transparent 70%)" }}
+        className="absolute inset-0"
+        style={{ background: "radial-gradient(140vw 78vh at 50% 40%,#ffffff 0%,#fbf7ff 30%,#e7d2fb 46%,#a457ea 70%,#6e00c1 88%,#4a0086 100%)" }}
       />
       <div className="absolute inset-x-0 top-[40%] -translate-y-1/2 flex flex-col items-center">
-        <svg ref={logo} viewBox="0 0 100 100" width="164" height="164" style={{ opacity: 0 }} />
-        <div ref={word} className="mt-4 text-white text-[37px] font-extrabold tracking-[-1px]" style={{ opacity: 0 }}>
-          Legal Mouse
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={logo} src="/brand/logo-mark.png" alt="" className="w-[58vw] max-w-[260px]" style={{ opacity: 0 }} />
+        <div ref={word} className="mt-[5vw] sm:mt-5 w-[62vw] max-w-[280px]" style={{ opacity: 0 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-wordmark.png" alt="Legal Mouse" className="w-full" />
         </div>
-        <div ref={tag} className="mt-1.5 text-[16px] font-medium text-[#e9d5ff]" style={{ opacity: 0 }}>
+        <div ref={tag} className="mt-3 text-[16px] font-medium text-[#3d3a36]" style={{ opacity: 0 }}>
           Master the law. Master the court.
         </div>
       </div>
-      <div ref={bar} className="absolute left-1/2 bottom-[110px] w-[132px] h-1 -translate-x-1/2 rounded-full bg-white/15 overflow-hidden" style={{ opacity: 0 }}>
+      <div ref={bar} className="absolute left-1/2 bottom-[110px] w-[132px] h-1 -translate-x-1/2 rounded-full bg-white/25 overflow-hidden" style={{ opacity: 0 }}>
         <i ref={shine} className="absolute top-0 h-full w-[40%] rounded-full" style={{ background: "linear-gradient(90deg,transparent,#fff,transparent)" }} />
       </div>
-      <div ref={foot} className="absolute inset-x-0 bottom-[46px] text-center text-xs font-semibold tracking-[2px] text-[#d8b4fecc]" style={{ opacity: 0 }}>
+      <div ref={foot} className="absolute inset-x-0 bottom-[46px] text-center text-xs font-semibold tracking-[2px] text-white/85" style={{ opacity: 0 }}>
         FOR NIGERIAN LAW STUDENTS
       </div>
       <svg className="absolute inset-0 w-full h-full overflow-visible">

@@ -14,13 +14,13 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#6e00c1",
     categories: ["education"],
     icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icons/icon-192-v2.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-512-v2.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/maskable-512-v2.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "Dashboard", url: "/dashboard", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Mock trials", url: "/mock-trials", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Dashboard", url: "/dashboard", icons: [{ src: "/icons/icon-192-v2.png", sizes: "192x192" }] },
+      { name: "Mock trials", url: "/mock-trials", icons: [{ src: "/icons/icon-192-v2.png", sizes: "192x192" }] },
     ],
   };
 }

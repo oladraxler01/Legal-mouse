@@ -11,7 +11,7 @@ export default function InstallPage() {
   return (
     <main className="min-h-[80vh] bg-surface px-6 pt-28 pb-20 flex justify-center">
       <div className="w-full max-w-md text-center">
-        <Image src="/icons/icon-512.png" alt="Legal Mouse app icon" width={112} height={112} priority className="mx-auto rounded-[28px] shadow-xl shadow-primary/25" />
+        <Image src="/icons/icon-512-v2.png" alt="Legal Mouse app icon" width={112} height={112} priority className="mx-auto rounded-[28px] shadow-xl shadow-primary/25" />
         <h1 className="mt-7 text-3xl font-headline font-extrabold tracking-tight text-on-surface">Get the Legal Mouse app</h1>
         <p className="mt-3 text-on-surface-variant">Free. No app store needed. Opens full screen like any app.</p>
         <InstallActions />

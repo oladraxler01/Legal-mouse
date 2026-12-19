@@ -1,7 +1,7 @@
 // Legal Mouse service worker: makes the app installable and shows a friendly page when offline.
 // Pages always come from the network (so content and login are never stale); only the offline page and icons are cached.
-const CACHE = "lm-shell-v1";
-const SHELL = ["/offline.html", "/icons/icon-192.png", "/icons/icon-512.png"];
+const CACHE = "lm-shell-v2";
+const SHELL = ["/offline.html", "/icons/icon-192-v2.png", "/icons/icon-512-v2.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
