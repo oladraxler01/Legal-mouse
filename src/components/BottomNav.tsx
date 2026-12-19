@@ -4,15 +4,19 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { LayoutGrid, Moon, Sun, X } from "lucide-react";
+import { Download, LayoutGrid, Moon, Sun, X } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 import { NAV_LINKS, MOBILE_PRIMARY, isActiveLink } from "./navLinks";
+import { useInstall } from "./pwa/useInstall";
+import IOSInstallSheet from "./pwa/IOSInstallSheet";
 
 export default function BottomNav() {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
   const [moreOpen, setMoreOpen] = useState(false);
   const [lastPath, setLastPath] = useState(pathname);
+  const { mode: installMode, install } = useInstall();
+  const [iosOpen, setIosOpen] = useState(false);
 
   // Close the menu whenever the page changes.
   if (pathname !== lastPath) {
@@ -80,6 +84,19 @@ export default function BottomNav() {
                   <span className={`block w-4 h-4 rounded-full bg-white transition-transform ${theme === "dark" ? "translate-x-5" : ""}`} />
                 </span>
               </button>
+              {(installMode === "prompt" || installMode === "ios") && (
+                <button
+                  onClick={() => {
+                    setMoreOpen(false);
+                    if (installMode === "ios") setIosOpen(true);
+                    else install();
+                  }}
+                  className="mx-5 mt-3 w-[calc(100%-2.5rem)] flex items-center gap-3 rounded-2xl bg-surface-container px-5 py-4 text-on-surface text-sm font-bold"
+                >
+                  <Download className="w-5 h-5 text-primary" />
+                  Install app
+                </button>
+              )}
             </motion.div>
           </>
         )}
@@ -111,6 +128,7 @@ export default function BottomNav() {
           </button>
         </div>
       </nav>
+      <IOSInstallSheet open={iosOpen} onClose={() => setIosOpen(false)} />
     </>
   );
 }

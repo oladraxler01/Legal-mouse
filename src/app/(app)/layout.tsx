@@ -2,6 +2,7 @@ import Sidebar from "@/components/Sidebar";
 import BottomNav from "@/components/BottomNav";
 import LegalMouseAvatar from "@/components/assistant/LegalMouseAvatar";
 import StreakTracker from "@/components/StreakTracker";
+import InstallBanner from "@/components/pwa/InstallBanner";
 
 export default function AppLayout({
   children,
@@ -17,6 +18,7 @@ export default function AppLayout({
       <BottomNav />
       <LegalMouseAvatar />
       <StreakTracker />
+      <InstallBanner />
     </div>
   );
 }

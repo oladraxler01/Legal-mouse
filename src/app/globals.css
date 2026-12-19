@@ -158,3 +158,7 @@ body {
     font-size: 16px !important;
   }
 }
+
+/* Launch intro overlay (installed app only): hidden unless the head script added .lm-intro */
+#lm-intro { display: none; }
+html.lm-intro #lm-intro { display: block; }
