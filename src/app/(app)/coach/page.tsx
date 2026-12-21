@@ -142,6 +142,9 @@ function CoachPageContent() {
   const [argumentHistoryLog, setArgumentHistoryLog] = useState<{ role: 'advocate' | 'opponent'; text: string }[]>([]);
   // Everything said in the hearing, including the bench's rulings, so each AI turn has the full context.
   const lastCoachedRef = useRef("");
+  // Every issue flagged during the hearing, for the final judgment.
+  const issuesRef = useRef<string[]>([]);
+  const noteIssues = (list?: { label?: string }[]) => list?.forEach((w) => w?.label && issuesRef.current.push(w.label));
   const hearingRef = useRef<{ role: 'advocate' | 'opponent' | 'bench'; text: string }[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [opponentOptions, setOpponentOptions] = useState<OpponentOption[]>([]);
@@ -391,6 +394,7 @@ Extra Context: ${activeSimulationContext}
       if (response.ok) {
         const data = await response.json();
         
+        noteIssues(data.warnings);
         if (data.warnings && data.warnings.length > 0) {
           // Keep stream limited to only active context items (1 card row per turn)
           setWarnings([data.warnings[0]]);
@@ -475,6 +479,7 @@ Extra Context: ${activeSimulationContext}
       if (response.ok) {
         const data = await response.json();
         
+        noteIssues(data.warnings);
         if (data.warnings) {
           setWarnings((prev) => [...data.warnings, ...prev]);
         }
@@ -697,6 +702,10 @@ Extra Context: ${activeSimulationContext}
     setIsListening(false);
 
     const finalPayload = {
+      hearing: hearingRef.current,
+      issues: issuesRef.current,
+      caseTitle,
+      documents: `Charge sheet: ${activeChargeText}\nWitness statements: ${activeWitnessText}\nExhibit A: ${exhibitAFile?.content || "None"}\nExhibit B: ${exhibitBFile?.content || "None"}\nExtra context: ${activeSimulationContext}`,
       transcriptHistory: argumentHistoryLog,
       chargeSheetContext: activeChargeText,
       witnessStatementContext: activeWitnessText,
@@ -708,6 +717,7 @@ Extra Context: ${activeSimulationContext}
     };
 
     localStorage.setItem("legalmouse_coach_session", JSON.stringify(finalPayload));
+    localStorage.removeItem("legalmouse_coach_judgment"); // a new session gets a fresh judgment
     router.push("/coach/judgment");
   };
 
