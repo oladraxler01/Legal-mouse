@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 import { createClient } from "@/lib/supabase";
 import { loadAuthors, timeAgo } from "@/lib/community";
+import NotificationBell from "@/components/notifications/NotificationBell";
 
 interface Topic {
   id: string;
@@ -34,6 +35,11 @@ interface Question {
   created_at: string;
 }
 
+interface QuestionRow {
+  id: string; title: string; upvotes: number | null; answer_count: number | null;
+  is_resolved: boolean | null; tags: string[] | null; created_at: string; author_id: string | null;
+}
+
 const filterCategories = ["All Courses", "Contract", "Tort", "Criminal", "Constitutional"];
 
 
@@ -45,49 +51,83 @@ export default function CommunityPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
 
+  const [pending, setPending] = useState<Question[]>([]);
+
   useEffect(() => {
+    const supabase = createClient();
+    let cancelled = false;
+
+    async function toQuestions(rows: QuestionRow[]): Promise<Question[]> {
+      const authorOf = await loadAuthors(supabase, rows.map((r) => r.author_id));
+      return rows.map((q) => {
+        const tags = q.tags || [];
+        return {
+          id: q.id,
+          title: q.title,
+          upvotes: q.upvotes ?? 0,
+          answer_count: q.answer_count ?? 0,
+          is_resolved: !!q.is_resolved,
+          created_at: q.created_at,
+          tags: tags.slice(1),
+          topic: { id: tags[0] || "general", name: tags[0] || "General" },
+          author: { ...authorOf(q.author_id), is_top_contributor: false },
+        };
+      });
+    }
+
     async function fetchData() {
-      setLoading(true);
-      const supabase = createClient();
-      
       const { data: dbQuestions, error } = await supabase
         .from("questions")
         .select("id, title, upvotes, answer_count, is_resolved, tags, created_at, author_id")
         .order("created_at", { ascending: false });
-
+      if (cancelled) return;
       if (error) {
         console.error("Failed to load questions:", error);
         setLoadError(true);
         setQuestions([]);
       } else {
-        const rows = (dbQuestions || []) as {
-          id: string; title: string; upvotes: number | null; answer_count: number | null;
-          is_resolved: boolean | null; tags: string[] | null; created_at: string; author_id: string | null;
-        }[];
-        const authorOf = await loadAuthors(supabase, rows.map((r) => r.author_id));
-        setQuestions(
-          rows.map((q) => {
-            const tags = q.tags || [];
-            const author = authorOf(q.author_id);
-            return {
-              id: q.id,
-              title: q.title,
-              upvotes: q.upvotes ?? 0,
-              answer_count: q.answer_count ?? 0,
-              is_resolved: !!q.is_resolved,
-              created_at: q.created_at,
-              tags: tags.slice(1),
-              topic: { id: tags[0] || "general", name: tags[0] || "General" },
-              author: { ...author, is_top_contributor: false },
-            };
-          })
-        );
+        const list = await toQuestions((dbQuestions || []) as QuestionRow[]);
+        if (!cancelled) setQuestions(list);
       }
       setLoading(false);
     }
 
     fetchData();
+
+    // Live: new questions wait behind a "new questions" bar; answer counts and solved marks update in place.
+    const channel = supabase
+      .channel("community-questions")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "questions" }, async (payload) => {
+        const [q] = await toQuestions([payload.new as QuestionRow]);
+        setPending((prev) => (prev.some((p) => p.id === q.id) ? prev : [q, ...prev]));
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "questions" }, (payload) => {
+        const row = payload.new as QuestionRow;
+        const patch = (q: Question) =>
+          q.id === row.id
+            ? { ...q, title: row.title ?? q.title, upvotes: row.upvotes ?? q.upvotes, answer_count: row.answer_count ?? q.answer_count, is_resolved: !!row.is_resolved }
+            : q;
+        setQuestions((prev) => prev.map(patch));
+        setPending((prev) => prev.map(patch));
+      })
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "questions" }, (payload) => {
+        const id = (payload.old as { id?: string }).id;
+        setQuestions((prev) => prev.filter((q) => q.id !== id));
+        setPending((prev) => prev.filter((q) => q.id !== id));
+      })
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(channel);
+    };
   }, []);
+
+  function showPending() {
+    setQuestions((prev) => [...pending, ...prev.filter((q) => !pending.some((p) => p.id === q.id))]);
+    setPending([]);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   const filteredQuestions = questions.filter(q => {
     const matchesSearch = q.title.toLowerCase().includes(searchQuery.toLowerCase());
@@ -105,12 +145,16 @@ export default function CommunityPage() {
           <h1 className="font-headline text-4xl font-bold tracking-tight mb-2 text-on-surface">Community Q&A</h1>
           <p className="font-body text-on-surface-variant text-lg opacity-70">Get help from fellow students</p>
         </div>
+        <div className="flex items-center gap-3">
+        <NotificationBell />
         <Link 
           href="/community/ask"
+          aria-label="Ask a question"
           className="w-12 h-12 bg-primary rounded-full flex items-center justify-center hover:scale-110 active:scale-95 transition-all shadow-lg shadow-primary/30"
         >
           <Plus className="h-6 w-6 text-on-primary" />
         </Link>
+        </div>
       </header>
 
       {/* Search Bar */}
@@ -143,6 +187,17 @@ export default function CommunityPage() {
           </button>
         ))}
       </div>
+
+      {pending.length > 0 && (
+        <div className="sticky top-4 z-20 flex justify-center mb-4">
+          <button
+            onClick={showPending}
+            className="bg-primary text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg shadow-primary/30 hover:scale-105 transition-transform"
+          >
+            ↑ {pending.length} new question{pending.length > 1 ? "s" : ""} · tap to show
+          </button>
+        </div>
+      )}
 
       {/* Questions List */}
       <div className="space-y-4">
@@ -196,9 +251,10 @@ export default function CommunityPage() {
                 <span className="bg-primary/10 text-primary px-2.5 py-1 rounded-full font-bold uppercase tracking-wider border border-primary/10">
                   {q.topic.name}
                 </span>
+                {q.is_resolved && <span className="text-green-500">✓ Solved</span>}
                 <div className="flex items-center gap-1.5">
                   <MessageSquare className="h-3.5 w-3.5" />
-                  {q.answer_count} answers
+                  {q.answer_count === 0 ? "No answers yet" : `${q.answer_count} answer${q.answer_count > 1 ? "s" : ""}`}
                 </div>
                 <span>{timeAgo(q.created_at)}</span>
               </div>

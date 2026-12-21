@@ -93,8 +93,28 @@ export default function QuestionDetailPage() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadThread();
+    // Live: reload when anyone answers, edits or removes an answer on this question.
+    const supabase = createClient();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const channel = supabase
+      .channel(`answers:${id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "answers", filter: `question_id=eq.${id}` }, () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => loadThread(), 300);
+      })
+      .subscribe();
+    return () => {
+      clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  async function acceptAnswer(answerId: string) {
+    const { error } = await createClient().rpc("accept_answer", { p_answer_id: answerId });
+    if (error) return alert(`Couldn't mark the best answer: ${error.message}`);
+    await loadThread();
+  }
 
   async function postAnswer() {
     if (!question || newAnswer.trim().length < 10) {
@@ -255,16 +275,30 @@ export default function QuestionDetailPage() {
                       <div>
                         <div className="font-bold flex items-center gap-2 uppercase tracking-wide text-sm text-on-surface">
                           {answer.author.name}
-                          {answer.is_accepted && <CheckCircle className="h-4 w-4 text-green-500" />}
+                          {answer.is_accepted && (
+                            <span className="inline-flex items-center gap-1 normal-case tracking-normal text-xs text-green-500">
+                              <CheckCircle className="h-4 w-4" /> Best answer
+                            </span>
+                          )}
                         </div>
                         <div className="text-[10px] text-on-surface-variant/40 font-bold uppercase">Posted {timeAgo(answer.created_at)}</div>
                       </div>
                     </div>
+                    <div className="flex items-center gap-1">
+                    {me && question.author_id === me && !answer.is_accepted && (
+                      <button
+                        onClick={() => acceptAnswer(answer.id)}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-green-600 border border-green-600/30 rounded-lg px-3 py-1.5 hover:bg-green-600/10"
+                      >
+                        <CheckCircle className="h-3.5 w-3.5" /> Best answer
+                      </button>
+                    )}
                     {me && answer.author_id === me && (
                       <button onClick={() => deleteAnswer(answer.id)} className="p-2 text-on-surface-variant/50 hover:text-red-600" aria-label="Delete your answer">
                         <Trash2 className="h-4 w-4" />
                       </button>
                     )}
+                    </div>
                   </div>
 
                   <div className="text-on-surface/90 leading-relaxed font-body text-base mb-8">
