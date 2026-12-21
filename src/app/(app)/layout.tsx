@@ -4,6 +4,7 @@ import LegalMouseAvatar from "@/components/assistant/LegalMouseAvatar";
 import StreakTracker from "@/components/StreakTracker";
 import InstallBanner from "@/components/pwa/InstallBanner";
 import PushPrompt from "@/components/pwa/PushPrompt";
+import KeyboardWatcher from "@/components/pwa/KeyboardWatcher";
 
 export default function AppLayout({
   children,
@@ -13,7 +14,7 @@ export default function AppLayout({
   return (
     <div className="flex h-[100dvh] overflow-hidden bg-surface text-on-surface font-label">
       <Sidebar />
-      <main className="flex-1 min-w-0 ml-0 md:ml-64 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0 overflow-y-auto overflow-x-hidden overscroll-y-contain">
+      <main className="lm-main flex-1 min-w-0 ml-0 md:ml-64 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0 overflow-y-auto overflow-x-hidden overscroll-y-contain">
         {children}
       </main>
       <BottomNav />
@@ -21,6 +22,7 @@ export default function AppLayout({
       <StreakTracker />
       <InstallBanner />
       <PushPrompt />
+      <KeyboardWatcher />
     </div>
   );
 }

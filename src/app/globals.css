@@ -162,3 +162,26 @@ body {
 /* Launch intro overlay (installed app only): hidden unless the head script added .lm-intro */
 #lm-intro { display: none; }
 html.lm-intro #lm-intro { display: block; }
+
+/* Phones: while the keyboard is open, hide the bottom menu and the floating mouse, and keep
+   chat boxes right above the keyboard (KeyboardWatcher sets data-keyboard and --kb-inset). */
+html[data-keyboard="open"] .lm-bottom-nav,
+html[data-keyboard="open"] .lm-launcher,
+html[data-keyboard="open"] .lm-hide-on-kb {
+  display: none !important;
+}
+.lm-chat-input {
+  bottom: calc(4rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  .lm-chat-input {
+    bottom: 0;
+  }
+}
+html[data-keyboard="open"] .lm-chat-input {
+  bottom: var(--kb-inset, 0px);
+}
+/* Pages with an in-page chat box (e.g. group chat): end the page right above the keyboard. */
+html[data-keyboard="open"] .lm-main {
+  padding-bottom: var(--kb-inset, 0px) !important;
+}

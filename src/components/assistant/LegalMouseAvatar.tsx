@@ -3,7 +3,7 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence, useMotionValue } from "framer-motion";
 import { X, Mic, MicOff, PhoneOff } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import { useVoice } from "@/lib/useVoice";
 import { useLiveCall } from "@/lib/useLiveCall";
@@ -43,6 +43,8 @@ interface SpeechRecognitionEvent {
 /* ── Component ──────────────────────────────────────────────── */
 export default function LegalMouseAvatar() {
   const router = useRouter();
+  // The assistant page has its own full-width chat box, so the floating mouse hides there on phones.
+  const onAssistantPage = (usePathname() || "").startsWith("/assistant");
   const [isOpen, setIsOpen] = useState(false);
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
   const [statusText, setStatusText] = useState("Tap the mic to speak");
@@ -483,7 +485,7 @@ export default function LegalMouseAvatar() {
             whileDrag={{ scale: 1.12, cursor: "grabbing" }}
             aria-label="Open LegalMouse voice assistant (drag to move)"
             title="Tap to talk, drag to move"
-            className="fixed z-[9999] right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-6 md:right-6 w-14 h-14 md:w-16 md:h-16 rounded-full shadow-lg overflow-hidden border-2 border-primary/30 bg-surface-container touch-none cursor-grab"
+            className={`lm-launcher ${onAssistantPage ? "max-md:hidden" : ""} fixed z-[9999] right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-6 md:right-6 w-14 h-14 md:w-16 md:h-16 rounded-full shadow-lg overflow-hidden border-2 border-primary/30 bg-surface-container touch-none cursor-grab`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
