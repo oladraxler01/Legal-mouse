@@ -847,3 +847,19 @@ export async function sendTestEmailAction(to: string): Promise<{ success: boolea
     return { success: false, error: (err as Error).message };
   }
 }
+
+/** Phone notifications: which of the two Vercel keys are set, and how many phones are signed up. */
+export async function pushSetupStatusAction(): Promise<{ ok: boolean; publicKey: boolean; privateKey: boolean; phones: number | null }> {
+  if (!(await isAdmin())) return { ok: false, publicKey: false, privateKey: false, phones: null };
+  let phones: number | null = null;
+  try {
+    const { count, error } = await getAdminSupabase().from("push_subscriptions").select("id", { count: "exact", head: true });
+    if (!error) phones = count ?? 0;
+  } catch {}
+  return {
+    ok: true,
+    publicKey: !!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
+    privateKey: !!process.env.VAPID_PRIVATE_KEY,
+    phones,
+  };
+}

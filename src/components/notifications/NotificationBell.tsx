@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Bell, Check, MessageSquare, UserPlus, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import { timeAgo } from "@/lib/community";
@@ -21,6 +22,7 @@ const ICONS: Record<string, { Icon: typeof Bell; className: string }> = {
   accepted: { Icon: Check, className: "bg-green-500/15 text-green-500" },
   join_request: { Icon: UserPlus, className: "bg-primary/15 text-primary" },
   join_accepted: { Icon: Users, className: "bg-green-500/15 text-green-500" },
+  group_message: { Icon: Users, className: "bg-primary/15 text-primary" },
 };
 
 /** Bell with unread count and a dropdown list. Updates live as notifications arrive. */
@@ -148,6 +150,13 @@ export default function NotificationBell() {
               );
             })}
           </div>
+          <Link
+            href="/profile/notifications"
+            onClick={() => setOpen(false)}
+            className="block text-center text-xs font-semibold text-primary py-3 border-t border-outline-variant/10 hover:bg-surface-container"
+          >
+            Notification settings
+          </Link>
         </div>
       )}
     </div>

@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   Trash2,
   ListChecks,
+  Bell,
 } from "lucide-react";
 import Link from "next/link";
 import { NOTE_FOLDERS } from "@/lib/noteFolders";
@@ -31,6 +32,7 @@ import ContributionsReview from "./ContributionsReview";
 import SupervisorsReview from "./SupervisorsReview";
 import ContentManager from "./ContentManager";
 import WaitlistManager from "./WaitlistManager";
+import PushSetup from "./PushSetup";
 import { 
   universalUploadAction, 
   postAnnouncementAction, 
@@ -51,7 +53,7 @@ interface DashboardClientProps {
 }
 
 export default function DashboardClient({ initialAnnouncements = [] }: DashboardClientProps) {
-  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "supervisors" | "content" | "waitlist">("uploader");
+  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "supervisors" | "content" | "waitlist" | "push">("uploader");
 
   // -------------------------------------------------------------
   // Universal Uploader State
@@ -280,11 +282,23 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
           <ListChecks className="w-4 h-4" />
           Waitlist
         </button>
+        <button
+          onClick={() => setActiveTab("push")}
+          className={`flex items-center gap-2.5 px-6 py-3 rounded-2xl font-label text-sm font-bold transition-all cursor-pointer ${
+            activeTab === "push"
+              ? "bg-primary text-on-primary shadow-lg shadow-primary/25"
+              : "bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+          }`}
+        >
+          <Bell className="w-4 h-4" />
+          Phone notifications
+        </button>
       </div>
 
       {activeTab === "supervisors" && <SupervisorsReview />}
       {activeTab === "content" && <ContentManager />}
       {activeTab === "waitlist" && <WaitlistManager />}
+      {activeTab === "push" && <PushSetup />}
 
       {activeTab === "templates" && <TemplatesManager />}
 

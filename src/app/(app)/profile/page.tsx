@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { 
-  Settings, 
+  Settings,
+  Bell, 
   Pencil, 
   Check, 
   X, 
@@ -248,6 +249,14 @@ export default function ProfilePage() {
       {/* Header */}
       <header className="flex justify-between items-center mb-10">
         <h1 className="font-headline text-4xl font-bold tracking-tight text-on-surface">Profile</h1>
+        <div className="flex items-center gap-2">
+        <Link
+          href="/profile/notifications"
+          title="Notifications"
+          className="flex items-center gap-2 px-4 py-3 bg-surface-container-low rounded-xl text-on-surface-variant hover:text-primary transition-colors border border-outline-variant/10 text-sm font-bold"
+        >
+          <Bell className="h-5 w-5" /> <span className="hidden sm:inline">Notifications</span>
+        </Link>
         <button
           onClick={async () => {
             const { error } = await createClient().auth.resetPasswordForEmail(userEmail, {
@@ -260,6 +269,7 @@ export default function ProfilePage() {
         >
           <Settings className="h-5 w-5" /> <span className="hidden sm:inline">Change password</span>
         </button>
+        </div>
       </header>
       {notice && (
         <button onClick={() => setNotice(null)} className="w-full mb-6 text-left rounded-xl bg-primary/10 text-primary px-4 py-3 text-sm font-medium">

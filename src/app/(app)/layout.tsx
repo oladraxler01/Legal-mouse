@@ -3,6 +3,7 @@ import BottomNav from "@/components/BottomNav";
 import LegalMouseAvatar from "@/components/assistant/LegalMouseAvatar";
 import StreakTracker from "@/components/StreakTracker";
 import InstallBanner from "@/components/pwa/InstallBanner";
+import PushPrompt from "@/components/pwa/PushPrompt";
 
 export default function AppLayout({
   children,
@@ -19,6 +20,7 @@ export default function AppLayout({
       <LegalMouseAvatar />
       <StreakTracker />
       <InstallBanner />
+      <PushPrompt />
     </div>
   );
 }
