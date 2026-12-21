@@ -57,8 +57,30 @@ export default function StudyGroupsPage() {
       supabase.rpc("list_join_requests"),
     ]);
     if (error) {
-      console.error("Error fetching groups:", error);
-      setLoadError(true);
+      // Database step not run yet: fall back to the older lists (your groups + open groups).
+      console.warn("list_all_groups unavailable, using fallback:", error.message);
+      const { data: mine, error: mineError } = await supabase
+        .from("group_members")
+        .select("group_id, study_groups(id, name, description, is_private, member_count)")
+        .eq("user_id", user.id);
+      const { data: open } = await supabase
+        .from("study_groups")
+        .select("id, name, description, is_private, member_count")
+        .eq("is_private", false)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      type Row = { id: string; name: string; description: string | null; is_private: boolean | null; member_count: number | null };
+      const mineRows = ((mine || []) as unknown as { study_groups: Row | null }[]).map((m) => m.study_groups).filter(Boolean) as Row[];
+      const mineIds = new Set(mineRows.map((g) => g.id));
+      const toGroup = (g: Row, is_member: boolean): StudyGroup => ({
+        id: g.id, name: g.name, description: g.description || "", is_private: !!g.is_private,
+        member_count: g.member_count ?? 0, is_member, request_status: null,
+      });
+      setLoadError(!!mineError);
+      setGroups([
+        ...mineRows.map((g) => toGroup(g, true)),
+        ...((open || []) as Row[]).filter((g) => !mineIds.has(g.id)).map((g) => toGroup(g, false)),
+      ]);
     } else {
       setLoadError(false);
       setGroups((data as StudyGroup[]) || []);
@@ -87,6 +109,15 @@ export default function StudyGroupsPage() {
     setActionError(null);
     const { data, error } = await createClient().rpc("request_to_join_group", { p_group_id: group.id });
     setJoiningId(null);
+    if (error && !group.is_private && /function|schema cache/i.test(error.message)) {
+      // Database step not run yet: join an open group the older way.
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error: insertError } = user
+        ? await supabase.from("group_members").insert({ group_id: group.id, user_id: user.id })
+        : { error: new Error("Not signed in") };
+      if (!insertError || /duplicate|unique/i.test(insertError.message)) return router.push(`/groups/${group.id}`);
+    }
     if (error) {
       console.error("Error joining group:", error);
       setActionError(`Couldn't join ${group.name}. Please try again.`);
