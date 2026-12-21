@@ -140,6 +140,9 @@ function CoachPageContent() {
   const [opponentRole] = useState<string>("Defense Counsel");
   const [typedArgument, setTypedArgument] = useState("");
   const [argumentHistoryLog, setArgumentHistoryLog] = useState<{ role: 'advocate' | 'opponent'; text: string }[]>([]);
+  // Everything said in the hearing, including the bench's rulings, so each AI turn has the full context.
+  const lastCoachedRef = useRef("");
+  const hearingRef = useRef<{ role: 'advocate' | 'opponent' | 'bench'; text: string }[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [opponentOptions, setOpponentOptions] = useState<OpponentOption[]>([]);
 
@@ -380,7 +383,8 @@ Extra Context: ${activeSimulationContext}
           transcript: currentTranscript,
           documents: bundleContext,
           courtTurn: "OPPOSING_RESPONSE",
-          caseNature
+          caseNature,
+          history: hearingRef.current.slice(0, -1)
         }),
       });
 
@@ -400,6 +404,7 @@ Extra Context: ${activeSimulationContext}
           setCoachState("WAITING FOR DEPLOYMENT...");
         } else if (data.responseSpeech) {
           setArgumentHistoryLog(prev => [...prev, { role: 'opponent', text: data.responseSpeech }]);
+          hearingRef.current.push({ role: 'opponent', text: data.responseSpeech });
           setWarnings([
             {
               id: `opp_${Date.now()}`,
@@ -425,17 +430,15 @@ Extra Context: ${activeSimulationContext}
     } catch (e) {
       console.error("Opponent Turn Error:", e);
       
-      const fallbackText = "Counsel, your line of questioning directly compromises the witness timeline outlined by Sgt. Miller. Kindly reframe your approach or present a foundational argument for the Court to consider.";
-      
-      setArgumentHistoryLog(prev => [...prev, { role: 'opponent', text: fallbackText }]);
+      // Say plainly that the AI couldn't answer, rather than inventing a response.
       setWarnings([
         {
           id: `fallback_${Date.now()}`,
           type: "warning",
-          label: "PROSECUTION COUNSEL: REBUTTAL PUSHBACK",
-          description: fallbackText,
+          label: "COURT UNAVAILABLE",
+          description: "Opposing counsel couldn't respond just now. Your argument is saved below; please submit it again in a moment.",
           timestamp: "Just now",
-          role: "Defense Counsel"
+          role: "Court"
         }
       ]);
       
@@ -464,7 +467,8 @@ Extra Context: ${activeSimulationContext}
           transcript: `User counsel argued: "${userText}". Opposing counsel countered: "${opponentText}".`,
           documents: bundleContext,
           courtTurn: "JUDICIAL_INTERLOCUTORY",
-          caseNature
+          caseNature,
+          history: hearingRef.current.slice(0, -2)
         }),
       });
 
@@ -478,11 +482,12 @@ Extra Context: ${activeSimulationContext}
         if (typeof data.demeanorScore === "number") setDemeanor(data.demeanorScore);
 
         if (data.responseSpeech) {
+          hearingRef.current.push({ role: 'bench', text: data.responseSpeech });
           setWarnings([
             {
               id: `judge_${Date.now()}`,
               type: "error",
-              label: "Procedural Ruling",
+              label: data.decision ? `RULING: ${String(data.decision).toUpperCase()}` : "Procedural Ruling",
               description: data.responseSpeech,
               timestamp: "Just now",
               role: data.role || (caseNature === "ARBITRATION" ? "Arbitrator LegalMouse" : "Justice LegalMouse")
@@ -513,6 +518,7 @@ Extra Context: ${activeSimulationContext}
   const deployObjection = (option: OpponentOption) => {
     setOpponentOptions([]); // Clear the menu
     setArgumentHistoryLog(prev => [...prev, { role: 'opponent', text: option.description }]);
+    hearingRef.current.push({ role: 'opponent', text: option.description });
     setWarnings([
       {
         id: `opp_${Date.now()}`,
@@ -538,6 +544,7 @@ Extra Context: ${activeSimulationContext}
     
     setIsSubmitting(true);
     setArgumentHistoryLog(prev => [...prev, { role: 'advocate', text: textToSubmit }]);
+    hearingRef.current.push({ role: 'advocate', text: textToSubmit });
     lastSubmittedTextRef.current = textToSubmit;
     
     // Clear the typed text explicitly to reflect submission
@@ -596,7 +603,9 @@ Extra Context: ${activeSimulationContext}
     const textToEvaluate = liveTranscript || typedArgument;
     if (!textToEvaluate.trim() || isSubmitting) return;
 
+    if (textToEvaluate.trim().length < 40 || textToEvaluate === lastCoachedRef.current) return;
     const delayDebounce = setTimeout(async () => {
+      lastCoachedRef.current = textToEvaluate;
       // Evaluate passively without locking the interface or causing a full turn response
       const bundleContext = `
 Active Charge Sheet: ${activeChargeText}
@@ -614,7 +623,8 @@ Extra Context: ${activeSimulationContext}
             transcript: textToEvaluate,
             documents: bundleContext,
             courtTurn: "USER_ARGUMENT",
-            caseNature
+            caseNature,
+            history: hearingRef.current
           }),
         });
 
@@ -639,7 +649,7 @@ Extra Context: ${activeSimulationContext}
       } catch (e) {
         console.error(e);
       }
-    }, 3000);
+    }, 4500);
 
     return () => clearTimeout(delayDebounce);
   }, [liveTranscript, typedArgument, courtTurn, isSubmitting, activeChargeText, activeWitnessText, exhibitAFile, exhibitBFile, activeSimulationContext]);

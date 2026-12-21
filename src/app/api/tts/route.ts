@@ -46,31 +46,40 @@ export async function POST(req: Request) {
   }
   const preset = VOICES[(role as VoiceRole) in VOICES ? (role as VoiceRole) : "mouse"];
 
-  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY_BACKUP;
-  if (!apiKey) return Response.json({ error: "Voice is not configured." }, { status: 503 });
+  const keys = [process.env.GOOGLE_GENERATIVE_AI_API_KEY, process.env.GEMINI_API_KEY_BACKUP, process.env.GEMINI_API_KEY_EMERGENCY].filter(
+    (k): k is string => !!k
+  );
+  if (!keys.length) return Response.json({ error: "Voice is not configured." }, { status: 503 });
 
-  try {
-    const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: process.env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts",
-      contents: [{ role: "user", parts: [{ text: `${preset.style}: ${text.trim().slice(0, MAX_CHARS)}` }] }],
-      config: {
-        responseModalities: ["AUDIO"],
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: preset.voice } } },
-      },
-    });
+  // Speak exactly the given words; the style note tells the voice how, and must not be read out.
+  const prompt = `${preset.style}. Read only the words between the quotation marks, nothing else: "${text.trim().slice(0, MAX_CHARS)}"`;
+  let quotaHit = false;
 
-    const data = response.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData?.data;
-    if (!data) return Response.json({ error: "No audio returned." }, { status: 502 });
+  // Try each configured key in turn, so one key running out doesn't change the voice.
+  for (const apiKey of keys) {
+    try {
+      const ai = new GoogleGenAI({ apiKey });
+      const response = await ai.models.generateContent({
+        model: process.env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts",
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          responseModalities: ["AUDIO"],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: preset.voice } } },
+        },
+      });
 
-    const wav = pcmToWav(Buffer.from(data, "base64"));
-    return new Response(new Uint8Array(wav), {
-      headers: { "Content-Type": "audio/wav", "Cache-Control": "private, max-age=86400" },
-    });
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error("TTS error:", message);
-    const quota = message.includes("429") || message.toLowerCase().includes("quota");
-    return Response.json({ error: quota ? "Voice quota reached." : "Voice generation failed." }, { status: quota ? 429 : 500 });
+      const data = response.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData?.data;
+      if (!data) continue;
+
+      const wav = pcmToWav(Buffer.from(data, "base64"));
+      return new Response(new Uint8Array(wav), {
+        headers: { "Content-Type": "audio/wav", "Cache-Control": "private, max-age=86400" },
+      });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("TTS error:", message);
+      if (message.includes("429") || message.toLowerCase().includes("quota")) quotaHit = true;
+    }
   }
+  return Response.json({ error: quotaHit ? "Voice quota reached." : "Voice generation failed." }, { status: quotaHit ? 429 : 500 });
 }

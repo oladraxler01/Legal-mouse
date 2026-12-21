@@ -36,15 +36,17 @@ function fetchSpeech(text: string, role: VoiceRole): Promise<Blob | null> {
   return request;
 }
 
-/** Splits text into sentence-sized chunks. The first chunk is kept short so speech starts fast. */
-export function splitForSpeech(text: string, maxLen = 220): string[] {
+/**
+ * Splits text into chunks for speech. Replies are normally sent whole, in one request, so the
+ * voice stays the same from start to finish; only very long text is split, at sentence ends.
+ */
+export function splitForSpeech(text: string, maxLen = 1100): string[] {
   const sentences = text.replace(/\s+/g, " ").trim().match(/[^.!?]+[.!?]+["”’)]*\s*|[^.!?]+$/g) || [text];
   const chunks: string[] = [];
   let current = "";
-  sentences.forEach((s, i) => {
+  sentences.forEach((s) => {
     const sentence = s.trim();
     if (!sentence) return;
-    if (i === 0) return chunks.push(sentence);
     if ((current + " " + sentence).trim().length > maxLen && current) {
       chunks.push(current.trim());
       current = sentence;
@@ -65,15 +67,25 @@ const BROWSER_STYLE: Record<VoiceRole, { rate: number; pitch: number }> = {
   narrator: { rate: 1.0, pitch: 1.0 },
 };
 
+// The browser voice chosen for each role is remembered, so it never changes during a session.
+const browserVoiceFor = new Map<VoiceRole, SpeechSynthesisVoice>();
+function pickBrowserVoice(role: VoiceRole): SpeechSynthesisVoice | undefined {
+  const saved = browserVoiceFor.get(role);
+  if (saved) return saved;
+  const voices = window.speechSynthesis.getVoices();
+  const voice =
+    voices.find((v) => v.lang === "en-GB" && /natural|online|google/i.test(v.name)) ||
+    voices.find((v) => v.lang === "en-GB") ||
+    voices.find((v) => v.lang.startsWith("en"));
+  if (voice) browserVoiceFor.set(role, voice);
+  return voice;
+}
+
 function speakWithBrowser(text: string, role: VoiceRole): Promise<void> {
   return new Promise((resolve) => {
     if (typeof window === "undefined" || !window.speechSynthesis) return resolve();
     const utterance = new SpeechSynthesisUtterance(text);
-    const voices = window.speechSynthesis.getVoices();
-    const voice =
-      voices.find((v) => v.lang === "en-GB" && /natural|online|google/i.test(v.name)) ||
-      voices.find((v) => v.lang === "en-GB") ||
-      voices.find((v) => v.lang.startsWith("en"));
+    const voice = pickBrowserVoice(role);
     if (voice) utterance.voice = voice;
     utterance.rate = BROWSER_STYLE[role].rate;
     utterance.pitch = BROWSER_STYLE[role].pitch;
@@ -120,8 +132,9 @@ export function useVoice() {
         if (token !== tokenRef.current) return false;
 
         if (!blob) {
-          // AI voice unavailable: read the rest with the browser voice.
-          await speakWithBrowser(chunks.slice(i).join(" "), role);
+          // AI voice unavailable. Only fall back before the reply has started, so a single reply
+          // never changes voice halfway through.
+          if (i === 0) await speakWithBrowser(chunks.join(" "), role);
           break;
         }
 
@@ -136,7 +149,7 @@ export function useVoice() {
         URL.revokeObjectURL(url);
         if (token !== tokenRef.current) return false;
         if (!played) {
-          await speakWithBrowser(chunks.slice(i).join(" "), role);
+          if (i === 0) await speakWithBrowser(chunks.join(" "), role);
           break;
         }
       }

@@ -146,6 +146,12 @@ export default function LegalMouseAvatar() {
   );
 
   /* ── Start listening ──────────────────────────────────────── */
+  // Keeps listening through short pauses and only sends once you've stopped talking for a
+  // moment, so long questions aren't cut off halfway.
+  const heardRef = useRef("");
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const SILENCE_MS = 1600;
+
   const startListening = useCallback(() => {
     // Cancel any ongoing speech first
     stopVoice();
@@ -154,14 +160,36 @@ export default function LegalMouseAvatar() {
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      setStatusText("Speech recognition not supported");
+      setStatusText("Voice needs Chrome, Edge or Safari");
       return;
     }
 
+    recognitionRef.current?.abort?.();
+    heardRef.current = "";
+    let finished = false;
+
     const recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.lang = "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = "en-NG";
+    recognition.maxAlternatives = 1;
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+      try {
+        recognition.stop();
+      } catch {}
+      const transcript = heardRef.current.trim();
+      if (transcript) {
+        setStatusText(`"${transcript}"`);
+        sendToBackend(transcript);
+      } else {
+        setVoiceState("idle");
+        setStatusText("Didn't catch that. Tap the mic and try again.");
+      }
+    };
 
     recognition.onstart = () => {
       setVoiceState("listening");
@@ -169,44 +197,41 @@ export default function LegalMouseAvatar() {
     };
 
     recognition.onresult = (event: SpeechRecognitionEvent) => {
-      const transcript = event.results[0]?.[0]?.transcript;
-      if (transcript) {
-        setStatusText(`"${transcript}"`);
-        sendToBackend(transcript);
-      } else {
-        setVoiceState("idle");
-        setStatusText("Didn't catch that. Try again.");
+      let finalText = "";
+      let liveText = "";
+      for (let i = 0; i < event.results.length; i++) {
+        const r = event.results[i];
+        if (r.isFinal) finalText += r[0].transcript + " ";
+        else liveText += r[0].transcript;
       }
+      heardRef.current = (finalText + liveText).replace(/\s+/g, " ").trim();
+      if (heardRef.current) setStatusText(`"${heardRef.current}"`);
+      // Every new word resets the timer; a pause of SILENCE_MS means you've finished.
+      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = setTimeout(finish, SILENCE_MS);
     };
 
     recognition.onerror = (event: any) => {
+      if (event.error === "no-speech" || event.error === "aborted") return;
       console.error("Speech recognition error:", event.error);
-      if (event.error === "not-allowed") {
-        setStatusText("Microphone access denied");
-      } else {
-        setStatusText("Didn't catch that. Try again.");
-      }
+      finished = true;
+      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+      setStatusText(event.error === "not-allowed" ? "Microphone access denied" : "Didn't catch that. Try again.");
       setVoiceState("idle");
     };
 
-    recognition.onend = () => {
-      // Only reset if we haven't moved to processing/speaking
-      if (voiceState === "listening") {
-        setVoiceState("idle");
-        setStatusText("Tap the mic to speak");
-      }
-    };
+    // Some browsers stop on their own after a while; send whatever was heard.
+    recognition.onend = () => finish();
 
     recognitionRef.current = recognition;
     recognition.start();
-  }, [sendToBackend, voiceState, stopVoice]);
+  }, [sendToBackend, stopVoice]);
 
   /* ── Toggle mic ───────────────────────────────────────────── */
   const toggleMic = useCallback(() => {
     if (voiceState === "listening") {
+      // Tapping while listening means "I'm done": send what was heard straight away.
       recognitionRef.current?.stop();
-      setVoiceState("idle");
-      setStatusText("Tap the mic to speak");
     } else if (voiceState === "idle" || voiceState === "speaking") {
       // Tapping while the mouse is talking interrupts it, like a real conversation.
       startListening();
