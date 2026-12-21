@@ -384,11 +384,15 @@ export default function VideoGallery() {
                   </Link>
                   )}
 
-                  <button 
-                    onClick={() => setToast("AI Video Generation is in queue. We'll notify you when your custom visual is ready!")}
-                    className="flex items-center justify-center gap-3 bg-primary/10 hover:bg-primary/20 text-primary font-bold py-3.5 px-6 rounded-xl border border-primary/50 backdrop-blur-sm transition-all duration-300 text-center cursor-pointer shadow-md"
+                  <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    title="Coming soon"
+                    className="flex items-center justify-center gap-3 bg-primary/5 text-primary/60 font-bold py-3.5 px-6 rounded-xl border border-primary/20 text-center cursor-not-allowed"
                   >
-                    ✨ Generate Custom AI Animation
+                    ✨ Custom AI Animation
+                    <span className="text-[10px] uppercase tracking-wider font-bold bg-primary/15 text-primary px-2 py-0.5 rounded-full">Coming soon</span>
                   </button>
                 </div>
               </div>
