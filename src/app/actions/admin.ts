@@ -237,23 +237,34 @@ export async function universalUploadAction(formData: FormData): Promise<UploadA
       const duration = (formData.get("duration") as string)?.trim() || "N/A";
       const tag = (formData.get("tag") as string)?.trim() || "General";
       const thumbnailUrl = (formData.get("thumbnail_url") as string)?.trim() || null;
+      const description = (formData.get("description") as string)?.trim() || null;
+      const cases = ((formData.get("cases") as string) || "")
+        .split("\n")
+        .map((c) => c.trim())
+        .filter(Boolean)
+        .slice(0, 20);
 
       // Extract YouTube ID if applicable
       let youtubeId: string | null = null;
       if (resourceUrl.includes("youtube.com") || resourceUrl.includes("youtu.be")) {
-        const match = resourceUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
+        const match = resourceUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
         if (match) {
           youtubeId = match[1];
         }
       }
 
-      const { data, error } = await supabase.from("videos").insert({
+      const base = {
         title,
         video_url: resourceUrl,
         duration,
         thumbnail_url: thumbnailUrl || (youtubeId ? `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg` : null),
         tag,
-      }).select().single();
+      };
+      let { data, error } = await supabase.from("videos").insert({ ...base, description, cases }).select().single();
+      if (error && /description|cases/.test(error.message)) {
+        // The 20261222 database step hasn't been run yet: save without description and cases.
+        ({ data, error } = await supabase.from("videos").insert(base).select().single());
+      }
 
       if (error) {
         // Fallback: If table 'videos' isn't created yet, record into authorities with video_url or notify

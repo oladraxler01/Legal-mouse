@@ -1,5 +1,6 @@
 "use client";
 
+import VideoFields from "./VideoFields";
 import { useState, useRef } from "react";
 import { 
   Upload, 
@@ -57,6 +58,7 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
   // -------------------------------------------------------------
   const [category, setCategory] = useState<DocumentCategory>("Authorities");
   const [useExternalLink, setUseExternalLink] = useState(false);
+  const [videoFormKey, setVideoFormKey] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
@@ -133,6 +135,7 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
       setUploadFeedback({ type: "success", text: result.message || "Resource published successfully!" });
       formRef.current?.reset();
       setSelectedFile(null);
+      setVideoFormKey((k) => k + 1);
     } else {
       setUploadFeedback({ type: "error", text: result.error || "Failed to publish resource." });
     }
@@ -338,7 +341,10 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setCategory(item.id as DocumentCategory)}
+                      onClick={() => {
+                        setCategory(item.id as DocumentCategory);
+                        if (item.id === "Video Vault") setUseExternalLink(true);
+                      }}
                       className={`p-5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                         isSelected
                           ? "bg-primary/10 border-primary shadow-sm"
@@ -496,41 +502,12 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
             )}
 
             {category === "Video Vault" && (
-              <div className="p-6 bg-surface-container-low border border-outline-variant/15 rounded-2xl space-y-5 animate-in fade-in duration-300">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block font-label text-xs uppercase tracking-wider font-bold text-on-surface-variant mb-2">
-                      Duration
-                    </label>
-                    <input
-                      name="duration"
-                      placeholder="e.g. 4:30"
-                      className="w-full bg-surface-container border border-outline-variant/20 rounded-xl py-3 px-4 text-sm font-label text-on-surface outline-none focus:border-primary/50"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-label text-xs uppercase tracking-wider font-bold text-on-surface-variant mb-2">
-                      Topic / Tag
-                    </label>
-                    <input
-                      name="tag"
-                      placeholder="e.g. Tort Law, Criminal Liability"
-                      className="w-full bg-surface-container border border-outline-variant/20 rounded-xl py-3 px-4 text-sm font-label text-on-surface outline-none focus:border-primary/50"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block font-label text-xs uppercase tracking-wider font-bold text-on-surface-variant mb-2">
-                    Thumbnail Image URL (Optional)
-                  </label>
-                  <input
-                    name="thumbnail_url"
-                    placeholder="https://... (auto-detected if using YouTube link)"
-                    className="w-full bg-surface-container border border-outline-variant/20 rounded-xl py-3 px-4 text-sm font-label text-on-surface outline-none focus:border-primary/50"
-                  />
-                </div>
-              </div>
+              <VideoFields
+                key={videoFormKey}
+                useLink={useExternalLink}
+                onUseFile={() => setUseExternalLink(false)}
+                onUseLink={() => setUseExternalLink(true)}
+              />
             )}
 
             {/* 3. Universal Title */}
@@ -546,7 +523,8 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
               />
             </div>
 
-            {/* 4. Upload Mode Toggle: File vs External Link */}
+            {/* 4. Upload Mode Toggle: File vs External Link (Video Vault links are entered above) */}
+            {!(category === "Video Vault" && useExternalLink) && (
             <div>
               <div className="flex items-center justify-between mb-3">
                 <label className="font-label text-xs uppercase tracking-wider font-bold text-on-surface-variant">
@@ -644,6 +622,7 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
                 </div>
               )}
             </div>
+            )}
 
             {/* Submit Action */}
             <div className="pt-4 border-t border-outline-variant/10">

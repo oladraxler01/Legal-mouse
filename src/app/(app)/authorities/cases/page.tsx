@@ -25,6 +25,13 @@ export default function CasesAuthorityPage() {
   const [selectedCase, setSelectedCase] = useState<CaseAuthority | null>(null);
   const [selectedVideo, setSelectedVideo] = useState<CaseAuthority | null>(null);
 
+  // Opened from a link such as /authorities/cases?q=Donoghue (e.g. "Cases covered" in Video Vault).
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (q) setSearchQuery(q);
+  }, []);
+
   useEffect(() => {
     async function fetchCases() {
       setLoading(true);

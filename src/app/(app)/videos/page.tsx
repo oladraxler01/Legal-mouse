@@ -24,6 +24,7 @@ interface VideoAnimation {
   youtube_id?: string;
   topic_id: string;
   course_name: string;
+  cases?: string[];
 }
 
 /* Built-in lectures shown until the team uploads videos through the admin portal. */
@@ -104,15 +105,20 @@ export default function VideoGallery() {
       const supabase = createClient();
 
       // Admin uploads go to the `videos` table (see universalUploadAction).
-      const { data, error } = await supabase
+      const cols = "id, title, duration, thumbnail_url, video_url, tag, created_at";
+      const full = await supabase
         .from("videos")
-        .select("id, title, duration, thumbnail_url, video_url, tag, created_at")
+        .select(`${cols}, description, cases`)
         .order("created_at", { ascending: false });
+      // Description and cases columns not added yet (20261222 database step): load without them.
+      const { data, error } = full.error
+        ? await supabase.from("videos").select(cols).order("created_at", { ascending: false })
+        : full;
 
       if (error) console.error("Failed to load videos:", error);
       const rows = (data || []) as {
         id: string; title: string | null; duration: string | null; thumbnail_url: string | null;
-        video_url: string | null; tag: string | null;
+        video_url: string | null; tag: string | null; description?: string | null; cases?: string[] | null;
       }[];
 
       if (rows.length === 0) {
@@ -125,14 +131,15 @@ export default function VideoGallery() {
             return {
               id: v.id,
               title: v.title || "Untitled video",
-              description: v.tag ? `${v.tag} lecture` : "Lecture from the Legal Mouse team.",
+              description: v.description?.trim() || (v.tag ? `${v.tag} lecture` : "Lecture from the Legal Mouse team."),
+              cases: v.cases || [],
               duration: v.duration || "N/A",
               thumbnail_url:
                 v.thumbnail_url ||
                 (yt ? `https://img.youtube.com/vi/${yt[1]}/hqdefault.jpg` : "https://images.unsplash.com/photo-1505664194779-8beaceb93744?auto=format&fit=crop&q=80&w=800"),
               video_url: yt ? "" : url,
               youtube_id: yt ? yt[1] : undefined,
-              topic_id: v.id,
+              topic_id: "",
               course_name: v.tag || "General",
             };
           })
@@ -342,7 +349,32 @@ export default function VideoGallery() {
                   {selectedVideo.description}
                 </p>
 
+                {!!selectedVideo.cases?.length && (
+                  <div className="mb-6">
+                    <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-on-surface-variant/70 mb-3">Cases covered</h3>
+                    <div className="space-y-2">
+                      {selectedVideo.cases.map((c) => {
+                        const name = c.replace(/\s*[\[(].*$/, "").trim() || c;
+                        const year = c.match(/[\[(]\s*(\d{4})\s*[\])]/)?.[1];
+                        return (
+                          <Link
+                            key={c}
+                            href={`/authorities/cases?q=${encodeURIComponent(name)}`}
+                            className="flex items-center justify-between gap-3 bg-surface-container border border-outline-variant/10 rounded-xl px-4 py-3 hover:border-primary/40 transition-colors"
+                          >
+                            <span className="text-sm font-semibold text-on-surface">
+                              {name} {year && <span className="text-xs font-normal text-on-surface-variant/70">({year})</span>}
+                            </span>
+                            <span className="text-xs font-semibold text-primary shrink-0">Look up →</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex flex-col sm:flex-row gap-4">
+                  {selectedVideo.topic_id.startsWith("t") && (
                   <Link 
                     href={`/notes/topic/${selectedVideo.topic_id}`}
                     className="flex items-center justify-center gap-3 bg-primary hover:bg-primary-container text-white font-bold py-3.5 px-6 rounded-xl transition-all duration-300 shadow-lg shadow-primary/20 hover:shadow-primary/40 text-center"
@@ -350,6 +382,7 @@ export default function VideoGallery() {
                     <Bookmark className="h-5 w-5" />
                     Read Related Notes
                   </Link>
+                  )}
 
                   <button 
                     onClick={() => setToast("AI Video Generation is in queue. We'll notify you when your custom visual is ready!")}
