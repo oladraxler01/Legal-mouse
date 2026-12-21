@@ -2,10 +2,11 @@
 
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence, useMotionValue } from "framer-motion";
-import { X, Mic, MicOff } from "lucide-react";
+import { X, Mic, MicOff, PhoneOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useVoice } from "@/lib/useVoice";
+import { useLiveCall } from "@/lib/useLiveCall";
 
 /* ── Voice State Machine ────────────────────────────────────── */
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
@@ -48,6 +49,9 @@ export default function LegalMouseAvatar() {
 
   const recognitionRef = useRef<any>(null);
   const voice = useVoice();
+  // Call mode (Gemini Live): a real two-way voice call. Falls back to tap-to-talk if unavailable.
+  const call = useLiveCall({ onNavigate: (path) => router.push(path) });
+  const endCall = call.end;
 
   /* ── Draggable launcher: remembers where the user leaves it ── */
   const dragAreaRef = useRef<HTMLDivElement>(null);
@@ -80,11 +84,12 @@ export default function LegalMouseAvatar() {
   useEffect(() => {
     if (!isOpen) {
       recognitionRef.current?.abort?.();
+      endCall();
       stopVoice();
       setVoiceState("idle");
       setStatusText("Tap the mic to speak");
     }
-  }, [isOpen, stopVoice]);
+  }, [isOpen, stopVoice, endCall]);
 
   /* ── Speak a reply in the mouse's natural voice ───────────── */
   const speakReply = useCallback(
@@ -227,8 +232,44 @@ export default function LegalMouseAvatar() {
     recognition.start();
   }, [sendToBackend, stopVoice]);
 
+  /* ── Call mode: mirror the call's state on screen ─────────── */
+  useEffect(() => {
+    if (call.state === "idle") return;
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (call.state === "error") {
+      setVoiceState("idle");
+      setStatusText(call.error || "The call ended. Tap the mic to call again.");
+      return;
+    }
+    setVoiceState(call.state === "connecting" ? "processing" : call.state);
+    setStatusText(
+      call.state === "connecting"
+        ? "Connecting..."
+        : call.state === "speaking"
+          ? call.reply || "Speaking... just talk to interrupt"
+          : call.heard
+            ? `"${call.heard}"`
+            : "On a call. Just talk; tap the red button to hang up."
+    );
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [call.state, call.heard, call.reply, call.error]);
+
   /* ── Toggle mic ───────────────────────────────────────────── */
-  const toggleMic = useCallback(() => {
+  const toggleMic = useCallback(async () => {
+    if (call.active) {
+      call.end();
+      setVoiceState("idle");
+      setStatusText("Call ended. Tap the mic to talk again.");
+      return;
+    }
+    if (voiceState === "idle" || voiceState === "speaking") {
+      stopVoice();
+      // Try a live call first; if it isn't available, use tap-to-talk.
+      const started = await call.start();
+      if (started) return;
+      setVoiceState("idle");
+      setStatusText("Tap the mic to speak");
+    }
     if (voiceState === "listening") {
       // Tapping while listening means "I'm done": send what was heard straight away.
       recognitionRef.current?.stop();
@@ -237,7 +278,7 @@ export default function LegalMouseAvatar() {
       startListening();
     }
     // While processing, ignore taps
-  }, [voiceState, startListening]);
+  }, [voiceState, startListening, call, stopVoice]);
 
   /* ── Avatar animation class based on voice state ──────────── */
   const avatarAnimationClass = (() => {
@@ -390,16 +431,21 @@ export default function LegalMouseAvatar() {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.92 }}
                 onClick={toggleMic}
-                disabled={voiceState === "processing"}
+                disabled={voiceState === "processing" && !call.active}
+                aria-label={call.active ? "Hang up" : voiceState === "listening" ? "Stop listening" : "Talk to LegalMouse"}
                 className={`w-14 h-14 rounded-full flex items-center justify-center transition-all shadow-lg ${
-                  voiceState === "listening"
+                  call.active
+                    ? "bg-red-500 text-white shadow-red-500/30"
+                    : voiceState === "listening"
                     ? "bg-red-500 text-white shadow-red-500/30"
                     : voiceState === "processing"
                     ? "bg-surface-container-high text-on-surface-variant cursor-not-allowed opacity-60"
                     : "bg-primary text-on-primary hover:shadow-xl"
                 }`}
               >
-                {voiceState === "listening" ? (
+                {call.active ? (
+                  <PhoneOff size={24} />
+                ) : voiceState === "listening" ? (
                   <MicOff size={24} />
                 ) : (
                   <Mic size={24} />
