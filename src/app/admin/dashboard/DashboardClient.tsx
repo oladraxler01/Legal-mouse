@@ -23,6 +23,7 @@ import {
   Trash2,
   ListChecks,
   Bell,
+  BadgeCheck,
 } from "lucide-react";
 import Link from "next/link";
 import { NOTE_FOLDERS } from "@/lib/noteFolders";
@@ -33,6 +34,7 @@ import SupervisorsReview from "./SupervisorsReview";
 import ContentManager from "./ContentManager";
 import WaitlistManager from "./WaitlistManager";
 import PushSetup from "./PushSetup";
+import AmbassadorManager from "./AmbassadorManager";
 import { 
   universalUploadAction, 
   postAnnouncementAction, 
@@ -53,7 +55,7 @@ interface DashboardClientProps {
 }
 
 export default function DashboardClient({ initialAnnouncements = [] }: DashboardClientProps) {
-  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "supervisors" | "content" | "waitlist" | "push">("uploader");
+  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "supervisors" | "content" | "waitlist" | "push" | "ambassadors">("uploader");
 
   // -------------------------------------------------------------
   // Universal Uploader State
@@ -293,12 +295,24 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
           <Bell className="w-4 h-4" />
           Phone notifications
         </button>
+        <button
+          onClick={() => setActiveTab("ambassadors")}
+          className={`flex items-center gap-2.5 px-6 py-3 rounded-2xl font-label text-sm font-bold transition-all cursor-pointer ${
+            activeTab === "ambassadors"
+              ? "bg-primary text-on-primary shadow-lg shadow-primary/25"
+              : "bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+          }`}
+        >
+          <BadgeCheck className="w-4 h-4" />
+          Ambassadors
+        </button>
       </div>
 
       {activeTab === "supervisors" && <SupervisorsReview />}
       {activeTab === "content" && <ContentManager />}
       {activeTab === "waitlist" && <WaitlistManager />}
       {activeTab === "push" && <PushSetup />}
+      {activeTab === "ambassadors" && <AmbassadorManager />}
 
       {activeTab === "templates" && <TemplatesManager />}
 

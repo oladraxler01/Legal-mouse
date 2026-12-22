@@ -72,6 +72,12 @@ export async function proxy(req: NextRequest) {
     pathname.startsWith(path)
   );
 
+  // Ambassador test passes: once the 24 hours are up (and they weren't approved), access closes.
+  const ambassadorUntil = session?.user.app_metadata?.ambassador_until;
+  if (session && isProtectedRoute && typeof ambassadorUntil === "string" && Date.parse(ambassadorUntil) <= Date.now()) {
+    return NextResponse.redirect(new URL("/ambassador/ended", req.url));
+  }
+
   if (isProtectedRoute && !session) {
     // Remember where the user was going (e.g. a group invite link) so login can send them back.
     const loginUrl = new URL("/login", req.url);

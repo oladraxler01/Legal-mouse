@@ -5,6 +5,7 @@ import StreakTracker from "@/components/StreakTracker";
 import InstallBanner from "@/components/pwa/InstallBanner";
 import PushPrompt from "@/components/pwa/PushPrompt";
 import KeyboardWatcher from "@/components/pwa/KeyboardWatcher";
+import AmbassadorGuard from "@/components/pwa/AmbassadorGuard";
 
 export default function AppLayout({
   children,
@@ -23,6 +24,7 @@ export default function AppLayout({
       <InstallBanner />
       <PushPrompt />
       <KeyboardWatcher />
+      <AmbassadorGuard />
     </div>
   );
 }
