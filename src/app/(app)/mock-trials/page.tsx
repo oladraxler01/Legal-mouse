@@ -70,6 +70,8 @@ export default function MockTrialsPage() {
     <div className="min-h-screen bg-surface text-on-surface p-6 md:p-12 pb-32">
       <header className="flex flex-wrap items-start justify-between gap-4 mb-8">
         <div>
+          <Link href="/coach" className="inline-flex items-center gap-1 text-sm font-bold text-primary mb-4">← Coach</Link>
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-primary mb-1">Mock trial with friends</p>
           <h1 className="font-headline text-4xl font-bold mb-2">Mock Trials</h1>
           <p className="text-on-surface-variant">Schedule live hearings and take a role: judge, counsel, witness, clerk, registrar or audience.</p>
         </div>

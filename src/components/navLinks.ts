@@ -8,7 +8,6 @@ import {
   PlaySquare,
   Gavel,
   UsersRound,
-  Landmark,
   Lightbulb,
   Upload,
   GraduationCap,
@@ -32,7 +31,6 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/authorities", label: "Authorities", icon: Scale },
   { href: "/videos", label: "Video Vault", shortLabel: "Videos", icon: PlaySquare },
   { href: "/coach", label: "Moot Court Coach", shortLabel: "Coach", icon: Gavel },
-  { href: "/mock-trials", label: "Mock Trials", shortLabel: "Mock Trials", icon: Landmark },
   { href: "/supervisor", label: "Project Supervisor", shortLabel: "Supervisor", icon: GraduationCap },
   { href: "/community", label: "Community", icon: Users },
   { href: "/groups", label: "Study Groups", shortLabel: "Groups", icon: UsersRound, section: "more" },
@@ -47,5 +45,7 @@ export const MOBILE_PRIMARY = ["/dashboard", "/notes", "/coach", "/community"];
 
 /** True when `pathname` is this link's page or one of its sub-pages. */
 export function isActiveLink(pathname: string, href: string) {
+  // Mock trials live inside Coach.
+  if (href === "/coach" && (pathname === "/mock-trials" || pathname.startsWith("/mock-trials/"))) return true;
   return pathname === href || pathname.startsWith(href + "/");
 }

@@ -11,6 +11,9 @@ import {
   Upload,
   Search,
   BookMarked,
+  Gavel,
+  PlaySquare,
+  UsersRound,
 } from "lucide-react";
 import ContinueLearning from "@/components/ContinueLearning";
 import { StreakBadge } from "@/components/StreakTracker";
@@ -79,6 +82,16 @@ export default async function DashboardPage() {
     { title: "Contribute", icon: Upload, href: "/contribute" },
   ];
 
+  const phoneQuickAccess = [
+    { title: "Assistant", icon: MessageSquare, href: "/assistant" },
+    { title: "Notes", icon: FileText, href: "/notes" },
+    { title: "Case Law", icon: Scale, href: "/authorities/cases" },
+    { title: "Coach", icon: Gavel, href: "/coach" },
+    { title: "Videos", icon: PlaySquare, href: "/videos" },
+    { title: "Groups", icon: UsersRound, href: "/groups" },
+    { title: "Q&A", icon: HelpCircle, href: "/community" },
+    { title: "Contribute", icon: Upload, href: "/contribute" },
+  ];
 
   return (
     <div className="min-h-screen bg-surface text-on-surface p-6 md:p-12 pb-32 md:pb-12 transition-colors duration-300">
@@ -136,9 +149,20 @@ export default async function DashboardPage() {
       </section>
 
       {/* Quick Access Grid */}
-      <section className="mb-16">
-        <h3 className="font-label text-sm font-bold uppercase tracking-[0.2em] text-on-surface-variant/50 mb-8">Quick Access</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <section className="mb-10 md:mb-16">
+        <h3 className="font-label text-sm font-bold uppercase tracking-[0.2em] text-on-surface-variant/50 mb-4 md:mb-8">Quick Access</h3>
+        {/* Phone: small icon tiles, four to a row */}
+        <div className="md:hidden grid grid-cols-4 gap-x-1 gap-y-4 rounded-3xl border border-outline-variant/10 bg-surface-container-low px-2 py-4">
+          {phoneQuickAccess.map((item) => (
+            <Link key={item.title} href={item.href} className="flex flex-col items-center gap-1.5 active:scale-95 transition-transform">
+              <span className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+                <item.icon className="h-[22px] w-[22px]" />
+              </span>
+              <span className="text-[11px] font-semibold text-on-surface-variant text-center leading-tight">{item.title}</span>
+            </Link>
+          ))}
+        </div>
+        <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {quickAccess.map((item) => (
             <Link 
               key={item.title} 

@@ -82,7 +82,7 @@ export default function JudgmentPage() {
     voice.stop();
     localStorage.removeItem(SESSION_KEY);
     localStorage.removeItem(JUDGMENT_KEY);
-    router.push("/coach");
+    router.push("/coach?mode=ai");
   };
 
   const hearJudgment = () => {

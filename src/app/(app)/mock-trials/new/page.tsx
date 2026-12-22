@@ -320,7 +320,7 @@ export default function NewMockTrialPage() {
         {step === 3 && (
           <div className="space-y-6">
             <div className="grid sm:grid-cols-2 gap-4">
-              <Link href="/coach" className="text-left p-6 rounded-2xl border border-outline-variant/20 bg-surface-container-low hover:border-primary/40">
+              <Link href="/coach?mode=ai" className="text-left p-6 rounded-2xl border border-outline-variant/20 bg-surface-container-low hover:border-primary/40">
                 <User className="w-6 h-6 text-primary mb-3" />
                 <h3 className="font-bold text-lg">Individual practice</h3>
                 <p className="text-sm text-on-surface-variant">Practise alone against the AI opposing counsel and AI judge. No invite link needed.</p>

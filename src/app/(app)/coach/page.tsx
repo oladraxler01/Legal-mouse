@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import ProcedureBriefing from "./ProcedureBriefing";
+import ModeChooser from "./ModeChooser";
+import Link from "next/link";
 import { useVoice, type VoiceRole } from "@/lib/useVoice";
 import { recordActivity } from "@/lib/activity";
 import { PREDEFINED_SCENARIOS, CASE_NATURE_DESCRIPTIONS, type CaseNature } from "@/lib/scenarios";
@@ -106,9 +108,16 @@ export default function CoachPage() {
         </div>
       }
     >
-      <CoachPageContent />
+      <CoachEntry />
     </Suspense>
   );
+}
+
+/** No mode chosen yet: show the choice between AI practice and mock trials. */
+function CoachEntry() {
+  const searchParams = useSearchParams();
+  if (!searchParams.get("mode") && !searchParams.get("caseId")) return <ModeChooser />;
+  return <CoachPageContent />;
 }
 
 /* ═══════════════════════════════════════════════════
@@ -759,7 +768,7 @@ Extra Context: ${activeSimulationContext}
             kind: "coach",
             title: caseTitle,
             subtitle: `Moot court · ${caseNature.charAt(0) + caseNature.slice(1).toLowerCase()}`,
-            href: "/coach",
+            href: "/coach?mode=ai",
             itemKey: `coach:${caseTitle}`,
           });
         }}
@@ -772,6 +781,7 @@ Extra Context: ${activeSimulationContext}
     return (
       <div className="min-h-screen bg-surface flex flex-col items-center py-20 px-4 md:px-8 font-sans">
         <div className="max-w-4xl w-full">
+          <Link href="/coach" className="inline-flex items-center gap-1 text-sm font-bold text-primary mb-6">← Coach</Link>
           <h1 className="text-4xl md:text-5xl font-black text-on-surface mb-2 tracking-tighter uppercase">Initialize Courtroom</h1>
           <p className="text-on-surface-variant mb-12">Configure the simulation parameters to calibrate the active trial arena.</p>
 
