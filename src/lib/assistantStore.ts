@@ -1,10 +1,15 @@
 import { createClient } from "@/lib/supabase";
+import type { BriefDoc, DocSource } from "@/lib/assistantDocs";
 
 export interface BriefMessage {
   id: string;
-  role: "user" | "assistant";
+  /** "document" = a file the student attached; its contents are in `doc`. */
+  role: "user" | "assistant" | "document";
   text: string;
   recalled?: string;
+  doc?: BriefDoc;
+  /** Pages of attached documents the answer was taken from. */
+  sources?: DocSource[];
 }
 
 export interface Brief {

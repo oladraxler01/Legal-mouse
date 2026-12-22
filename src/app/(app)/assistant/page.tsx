@@ -9,9 +9,13 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
-  HelpCircle,
+  BookOpen,
+  FileText,
   History,
+  Loader2,
   MoreHorizontal,
+  Paperclip,
+  Upload,
   Plus,
   RotateCcw,
   Send,
@@ -21,6 +25,8 @@ import {
   X,
 } from "lucide-react";
 import SimpleMarkdown from "@/components/assistant/SimpleMarkdown";
+import AttachSheet from "@/components/assistant/AttachSheet";
+import { MAX_DOCS_PER_BRIEF, type BriefDoc, type DocSource } from "@/lib/assistantDocs";
 import {
   type Brief,
   type BriefMessage,
@@ -35,6 +41,43 @@ import {
   renameCaseFile,
   saveBrief,
 } from "@/lib/assistantStore";
+
+type Pending = { id: string; name: string; status: "reading" | "ready" | "error"; doc?: BriefDoc; error?: string };
+
+/** "From your document · p. 9" tags under an answer. */
+function SourceTags({ sources, docCount }: { sources: DocSource[]; docCount: number }) {
+  const seen = new Set<string>();
+  const list = sources.filter((x) => {
+    const k = `${x.document}|${x.page}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  const tag = "inline-flex items-center gap-1 text-[11px] font-bold text-primary bg-primary/10 rounded-full px-2.5 py-1";
+  return (
+    <div className="flex flex-wrap gap-1.5 mt-3" style={{ fontFamily: "var(--font-inter), system-ui" }}>
+      {list.slice(0, 6).map((x, i) => {
+        const where = x.page ? `p. ${x.page}` : "";
+        const label =
+          i === 0
+            ? `From ${docCount > 1 ? x.document.replace(/\.[a-z0-9]+$/i, "") : "your document"}${where ? ` · ${where}` : ""}`
+            : docCount > 1 && x.document !== list[0].document
+              ? `${x.document.replace(/\.[a-z0-9]+$/i, "")}${where ? ` · ${where}` : ""}`
+              : where || x.document;
+        return (
+          <span key={i} className={tag}>
+            <BookOpen className="w-3 h-3 shrink-0" /> <span className="truncate max-w-[14rem]">{label}</span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function docMeta(d: BriefDoc) {
+  const kind = d.pages ? `${d.pages} page${d.pages === 1 ? "" : "s"}` : /\.docx$/i.test(d.name) ? "Word document" : "Document";
+  return d.truncated ? `${kind} · long, the AI reads the first part` : kind;
+}
 
 const SUGGESTIONS = [
   "Explain promissory estoppel",
@@ -68,6 +111,13 @@ export default function AssistantPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  // Documents being added to the next message.
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  const dragDepth = useRef(0);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     loadDocket().then((d) => {
@@ -100,12 +150,73 @@ export default function AssistantPage() {
     setBriefs((prev) => [b, ...prev.filter((x) => x.id !== b.id)]);
   }
 
-  async function send(text: string) {
-    if (!text.trim() || isLoading) return;
+  const attachedCount = messages.filter((m) => m.role === "document").length;
+  const slotsLeft = Math.max(0, MAX_DOCS_PER_BRIEF - attachedCount - pending.filter((p) => p.status !== "error").length);
+  const reading = pending.some((p) => p.status === "reading");
+  const readyDocs = pending.filter((p) => p.status === "ready" && p.doc);
+
+  async function readDocument(id: string, req: Promise<Response>) {
+    try {
+      const res = await req;
+      const data = await res.json().catch(() => ({}));
+      setPending((prev) =>
+        prev.map((p) =>
+          p.id !== id ? p : res.ok && data.text
+            ? { ...p, status: "ready", name: data.name || p.name, doc: { name: data.name || p.name, pages: data.pages ?? null, text: data.text, truncated: !!data.truncated } }
+            : { ...p, status: "error", error: data.error || "Couldn't read that document." }
+        )
+      );
+    } catch {
+      setPending((prev) => prev.map((p) => (p.id === id ? { ...p, status: "error", error: "Couldn't upload. Check your connection." } : p)));
+    }
+  }
+
+  function addFiles(list: FileList | File[] | null) {
+    setAttachOpen(false);
+    const files = Array.from(list || []);
+    if (!files.length) return;
+    const take = files.slice(0, slotsLeft);
+    if (files.length > take.length) alert(`A brief can hold ${MAX_DOCS_PER_BRIEF} documents. Start a new brief for more.`);
+    for (const file of take) {
+      const id = newId();
+      const name = file.name || "Photo";
+      if (file.size > 15 * 1024 * 1024) {
+        setPending((prev) => [...prev, { id, name, status: "error", error: "Larger than 15 MB." }]);
+        continue;
+      }
+      setPending((prev) => [...prev, { id, name, status: "reading" }]);
+      const form = new FormData();
+      form.append("file", file);
+      void readDocument(id, fetch("/api/assistant/document", { method: "POST", body: form }));
+    }
+  }
+
+  function addNote(note: { id: string; title: string }) {
+    setAttachOpen(false);
+    if (slotsLeft <= 0) return;
+    const id = newId();
+    setPending((prev) => [...prev, { id, name: note.title, status: "reading" }]);
+    void readDocument(
+      id,
+      fetch("/api/assistant/document", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ noteId: note.id }) })
+    );
+  }
+
+  async function send(raw: string) {
+    const text = raw.trim() || (readyDocs.length ? "Summarise this document and pick out the key points." : "");
+    if (!text || isLoading || reading) return;
     const now = new Date().toISOString();
-    const base: Brief = current || { id: currentId, title: text.trim().slice(0, 48), folder_id: null, messages: [], updated_at: now };
-    const userMsg: BriefMessage = { id: newId(), role: "user", text: text.trim() };
-    const withUser: Brief = { ...base, messages: [...base.messages, userMsg], updated_at: now };
+    const base: Brief = current || {
+      id: currentId,
+      title: (raw.trim() || readyDocs[0]?.name || text).slice(0, 48),
+      folder_id: null,
+      messages: [],
+      updated_at: now,
+    };
+    const docMsgs: BriefMessage[] = readyDocs.map((p) => ({ id: newId(), role: "document", text: p.doc!.name, doc: p.doc }));
+    setPending((prev) => prev.filter((p) => p.status === "error"));
+    const userMsg: BriefMessage = { id: newId(), role: "user", text };
+    const withUser: Brief = { ...base, messages: [...base.messages, ...docMsgs, userMsg], updated_at: now };
     upsertLocal(withUser);
     setIsLoading(true);
 
@@ -116,13 +227,19 @@ export default function AssistantPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: withUser.messages.map((m) => ({ role: m.role, text: m.text })),
+          messages: withUser.messages.filter((m) => m.role !== "document").map((m) => ({ role: m.role, text: m.text })),
           memory: memoryFrom(briefs, withUser.id),
+          documents: withUser.messages.filter((m) => m.role === "document" && m.doc).map((m) => ({ name: m.doc!.name, pages: m.doc!.pages, text: m.doc!.text })),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.reply) {
-        reply = { id: newId(), role: "assistant", text: data.reply, recalled: data.recalled || undefined };
+        const sources: DocSource[] = Array.isArray(data.sources)
+          ? data.sources
+              .filter((x: { document?: unknown; page?: unknown }) => typeof x?.document === "string")
+              .map((x: { document: string; page?: number }) => ({ document: x.document, page: x.page && x.page > 0 ? x.page : null }))
+          : [];
+        reply = { id: newId(), role: "assistant", text: data.reply, recalled: data.recalled || undefined, sources: sources.length ? sources : undefined };
         if (base.messages.length === 0 && data.title) title = String(data.title).slice(0, 60);
       } else {
         reply = { id: newId(), role: "assistant", text: data.error || "Sorry, I couldn't answer just now. Please try again." };
@@ -140,11 +257,13 @@ export default function AssistantPage() {
   function startNew() {
     setCurrentId(newId());
     setInput("");
+    setPending([]);
     setDrawerOpen(false);
   }
 
   function openBrief(id: string) {
     setCurrentId(id);
+    setPending([]);
     setDrawerOpen(false);
   }
 
@@ -354,7 +473,36 @@ export default function AssistantPage() {
         </div>
       )}
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div
+        className="relative flex-1 flex flex-col min-w-0"
+        onDragEnter={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          dragDepth.current += 1;
+          setDropping(true);
+        }}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+        }}
+        onDragLeave={() => {
+          dragDepth.current = Math.max(0, dragDepth.current - 1);
+          if (!dragDepth.current) setDropping(false);
+        }}
+        onDrop={(e) => {
+          if (!e.dataTransfer.files.length) return;
+          e.preventDefault();
+          dragDepth.current = 0;
+          setDropping(false);
+          addFiles(e.dataTransfer.files);
+        }}
+      >
+        {dropping && (
+          <div className="pointer-events-none absolute inset-3 z-40 rounded-3xl border-[2.5px] border-dashed border-primary bg-primary/10 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-primary">
+            <Upload className="w-9 h-9" />
+            <b className="font-headline text-lg">{slotsLeft ? "Drop your document here" : "This brief already has 3 documents"}</b>
+            <span className="text-sm">PDF, Word, text or an image</span>
+          </div>
+        )}
         {/* Header */}
         <header className="h-16 md:h-20 flex items-center justify-between gap-2 md:gap-3 px-2 md:px-6 bg-surface-container border-b border-outline-variant/10 shrink-0 z-10">
           <div className="flex items-center gap-1 md:gap-3 min-w-0 flex-1">
@@ -416,6 +564,19 @@ export default function AssistantPage() {
           )}
 
           {messages.map((m) => {
+            if (m.role === "document" && m.doc) {
+              return (
+                <div key={m.id} className="flex justify-end">
+                  <div className="flex items-center gap-3 max-w-[85%] bg-surface-container-lowest border border-primary/20 rounded-2xl px-3 py-2.5 shadow-sm">
+                    <span className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"><FileText className="w-[18px] h-[18px]" /></span>
+                    <span className="min-w-0">
+                      <b className="block text-sm text-on-surface truncate">{m.doc.name}</b>
+                      <span className="block text-[11px] text-on-surface-variant">{docMeta(m.doc)}</span>
+                    </span>
+                  </div>
+                </div>
+              );
+            }
             const isUser = m.role === "user";
             return (
               <div key={m.id} className={`flex flex-col ${isUser ? "items-end" : "items-start"} animate-in duration-300`}>
@@ -447,6 +608,7 @@ export default function AssistantPage() {
                   ) : (
                     <div className="text-[17px] md:text-lg leading-relaxed space-y-3" style={{ fontFamily: "var(--font-crimson)" }}>
                       <SimpleMarkdown text={m.text} />
+                      {m.sources && <SourceTags sources={m.sources} docCount={attachedCount} />}
                     </div>
                   )}
                 </div>
@@ -490,6 +652,36 @@ export default function AssistantPage() {
                 ))}
               </div>
             )}
+            {pending.length > 0 && (
+              <div className="space-y-2">
+                {pending.map((p) => (
+                  <div key={p.id} className={`flex items-center gap-3 rounded-2xl border px-3 py-2 bg-surface-container-lowest ${p.status === "error" ? "border-red-500/30" : "border-primary/20"}`}>
+                    <span className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0"><FileText className="w-4 h-4" /></span>
+                    <span className="min-w-0 flex-1">
+                      <b className="block text-[13px] text-on-surface truncate">{p.name}</b>
+                      <span className={`block text-[11px] ${p.status === "error" ? "text-red-600 dark:text-red-400" : "text-on-surface-variant"}`}>
+                        {p.status === "reading" ? "Reading…" : p.status === "error" ? p.error : `${docMeta(p.doc!)} · ready`}
+                      </span>
+                    </span>
+                    {p.status === "reading" ? (
+                      <Loader2 className="w-4 h-4 text-primary animate-spin shrink-0" />
+                    ) : p.status === "ready" ? (
+                      <span className="text-green-600 dark:text-green-400 text-sm font-bold shrink-0" aria-label="Ready">✓</span>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setPending((prev) => prev.filter((x) => x.id !== p.id))}
+                      aria-label={`Remove ${p.name}`}
+                      className="p-1 rounded-full text-on-surface-variant hover:bg-surface-container cursor-pointer shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <input ref={fileRef} type="file" hidden multiple accept=".pdf,.docx,.txt,.md,application/pdf,image/*" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+            <input ref={photoRef} type="file" hidden accept="image/*" capture="environment" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -500,23 +692,39 @@ export default function AssistantPage() {
               className="relative"
             >
               <div className="relative h-[58px] md:h-[68px] bg-surface-container-high border border-outline-variant/10 rounded-3xl flex items-center pl-5 pr-2 md:px-5 gap-3 shadow-lg md:shadow-2xl focus-within:border-primary/50">
-                <HelpCircle className="w-5 h-5 text-on-surface-variant/30 shrink-0" />
+                <button
+                  type="button"
+                  onClick={() => (slotsLeft ? setAttachOpen(true) : alert(`A brief can hold ${MAX_DOCS_PER_BRIEF} documents. Start a new brief for more.`))}
+                  aria-label="Add a document"
+                  className="-ml-2 md:-ml-1 w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 hover:bg-primary/20 cursor-pointer"
+                >
+                  <Paperclip className="w-[18px] h-[18px]" />
+                </button>
                 <input
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask a legal question..."
+                  placeholder={readyDocs.length ? "Ask about your document..." : "Ask a legal question..."}
                   className="flex-1 min-w-0 bg-transparent outline-none text-on-surface text-base font-body placeholder:text-on-surface-variant/40"
                 />
                 <button
                   type="submit"
-                  disabled={!input.trim() || isLoading}
+                  disabled={(!input.trim() && !readyDocs.length) || isLoading || reading}
                   aria-label="Send"
                   className="w-11 h-11 bg-primary rounded-full flex items-center justify-center text-white shadow-lg shadow-primary/30 hover:scale-110 active:scale-95 disabled:opacity-30 disabled:scale-100 shrink-0"
                 >
                   <Send className="w-5 h-5" />
                 </button>
               </div>
+              {attachOpen && (
+                <AttachSheet
+                  slotsLeft={slotsLeft}
+                  onClose={() => setAttachOpen(false)}
+                  onFile={() => fileRef.current?.click()}
+                  onPhoto={() => photoRef.current?.click()}
+                  onNote={addNote}
+                />
+              )}
               <p className="lm-hide-on-kb mt-2 md:mt-3 text-center text-[9px] font-bold text-on-surface-variant/40 uppercase tracking-[0.2em] md:tracking-[0.3em]">
                 AI responses are for educational purposes only
               </p>
