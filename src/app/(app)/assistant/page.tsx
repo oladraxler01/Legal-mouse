@@ -80,9 +80,21 @@ export default function AssistantPage() {
   const current = briefs.find((b) => b.id === currentId);
   const messages: BriefMessage[] = useMemo(() => current?.messages || [], [current]);
 
+  // Scroll only the chat list (scrolling the whole page moves the app around on phones).
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = messagesEndRef.current?.parentElement;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages, isLoading]);
+
+  // When the keyboard opens or closes, keep the latest message in view.
+  useEffect(() => {
+    const keep = () => {
+      const el = messagesEndRef.current?.parentElement;
+      if (el) el.scrollTop = el.scrollHeight;
+    };
+    window.addEventListener("lm-keyboard", keep);
+    return () => window.removeEventListener("lm-keyboard", keep);
+  }, []);
 
   function upsertLocal(b: Brief) {
     setBriefs((prev) => [b, ...prev.filter((x) => x.id !== b.id)]);
@@ -344,8 +356,8 @@ export default function AssistantPage() {
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <header className="h-20 flex items-center justify-between gap-3 px-4 md:px-6 bg-surface-container border-b border-outline-variant/10 shrink-0 z-10">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="h-16 md:h-20 flex items-center justify-between gap-2 md:gap-3 px-2 md:px-6 bg-surface-container border-b border-outline-variant/10 shrink-0 z-10">
+          <div className="flex items-center gap-1 md:gap-3 min-w-0 flex-1">
             <Link href="/dashboard" className="p-2 hover:bg-surface-container-high rounded-full transition-colors text-on-surface-variant md:hidden" aria-label="Back">
               <ArrowLeft className="w-5 h-5" />
             </Link>
@@ -356,20 +368,20 @@ export default function AssistantPage() {
               <Sparkles className="w-6 h-6" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-headline font-bold text-lg md:text-xl leading-tight text-on-surface truncate">
+              <h1 className="font-headline font-bold text-base md:text-xl leading-tight text-on-surface truncate">
                 {current ? current.title : "AI Legal Assistant"}
               </h1>
-              <p className="text-[10px] text-on-surface-variant/60 font-bold uppercase tracking-widest">Ask anything about law</p>
+              <p className="text-[10px] text-on-surface-variant/60 font-bold uppercase tracking-widest truncate">Ask anything about law</p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {current && (
-              <label className="relative inline-flex items-center gap-1.5 bg-surface-container-low border border-outline-variant/20 rounded-full pl-3 pr-2 py-1.5 text-xs font-semibold text-on-surface-variant">
-                <Folder className="w-3.5 h-3.5 text-primary" />
+              <label className="relative inline-flex items-center justify-center gap-1.5 bg-surface-container-low border border-outline-variant/20 rounded-full w-10 h-10 sm:w-auto sm:h-auto sm:pl-3 sm:pr-2 sm:py-1.5 text-xs font-semibold text-on-surface-variant" title="Move to case file">
+                <Folder className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-primary" />
                 <select
                   value={current.folder_id && files.some((f) => f.id === current.folder_id) ? current.folder_id : ""}
                   onChange={(e) => move(current.id, e.target.value || null)}
-                  className="bg-transparent outline-none pr-1 max-w-[9rem] text-on-surface cursor-pointer"
+                  className="absolute inset-0 opacity-0 sm:static sm:opacity-100 bg-transparent outline-none pr-1 max-w-[9rem] text-on-surface cursor-pointer"
                   aria-label="Move this brief to a case file"
                 >
                   <option value="">{files.length ? "Move to case file" : "No case files yet"}</option>
@@ -386,15 +398,15 @@ export default function AssistantPage() {
         </header>
 
         {/* Chat Area */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-8 no-scrollbar bg-surface pb-64 md:pb-44">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-5 md:p-6 space-y-6 md:space-y-8 no-scrollbar bg-surface">
           {messages.length === 0 && (
-            <div className="flex flex-col items-center justify-center h-full text-center max-w-md mx-auto space-y-6 animate-in fade-in zoom-in duration-700">
-              <div className="w-24 h-24 rounded-[2.5rem] bg-surface-container-low border border-outline-variant/5 flex items-center justify-center shadow-inner relative">
+            <div className="flex flex-col items-center justify-center min-h-full text-center max-w-md mx-auto space-y-5 md:space-y-6 animate-in fade-in zoom-in duration-700">
+              <div className="w-20 h-20 md:w-24 md:h-24 rounded-[2.5rem] bg-surface-container-low border border-outline-variant/5 flex items-center justify-center shadow-inner relative">
                 <Sparkles className="w-10 h-10 text-primary opacity-40" />
                 <div className="absolute inset-0 bg-primary/5 rounded-[2.5rem] animate-pulse" />
               </div>
               <div>
-                <h2 className="font-headline text-3xl font-bold text-on-surface mb-3">New brief</h2>
+                <h2 className="font-headline text-2xl md:text-3xl font-bold text-on-surface mb-3">New brief</h2>
                 <p className="text-on-surface-variant/70 font-body leading-relaxed">
                   Ask about a case, a statute or a problem question. I remember your earlier briefs, so you can say
                   &ldquo;continue where we stopped&rdquo;.
@@ -426,14 +438,14 @@ export default function AssistantPage() {
                   )}
                 </div>
                 <div
-                  className={`max-w-[88%] md:max-w-[75%] px-6 py-5 rounded-2xl shadow-sm ${
+                  className={`max-w-[92%] md:max-w-[75%] min-w-0 px-4 py-3.5 md:px-6 md:py-5 rounded-2xl shadow-sm [overflow-wrap:anywhere] ${
                     isUser ? "bg-primary text-white rounded-tr-none" : "bg-surface-container-high text-on-surface rounded-tl-none border border-outline-variant/10"
                   }`}
                 >
                   {isUser ? (
                     <p className="font-body text-base leading-relaxed whitespace-pre-wrap">{m.text}</p>
                   ) : (
-                    <div className="text-lg leading-relaxed" style={{ fontFamily: "var(--font-crimson)" }}>
+                    <div className="text-[17px] md:text-lg leading-relaxed space-y-3" style={{ fontFamily: "var(--font-crimson)" }}>
                       <SimpleMarkdown text={m.text} />
                     </div>
                   )}
@@ -463,7 +475,7 @@ export default function AssistantPage() {
         </div>
 
         {/* Input Area */}
-        <div className="lm-chat-input fixed left-0 md:left-64 lg:left-[34rem] right-0 px-3 pt-3 pb-2 md:p-6 md:pr-28 bg-surface z-20">
+        <div className="shrink-0 px-3 pt-2 pb-3 md:p-6 md:pr-28 bg-surface border-t border-outline-variant/10 md:border-0">
           <div className="max-w-4xl mx-auto space-y-3 md:space-y-5">
             {messages.length === 0 && (
               <div className="lm-hide-on-kb flex gap-2.5 overflow-x-auto no-scrollbar -mx-3 px-3 md:mx-0 md:px-0 md:flex-wrap">
@@ -485,9 +497,9 @@ export default function AssistantPage() {
                 setInput("");
                 void send(t);
               }}
-              className="relative h-[68px]"
+              className="relative"
             >
-              <div className="relative h-full bg-surface-container-high border border-outline-variant/10 rounded-3xl flex items-center px-5 gap-3 shadow-2xl focus-within:border-primary/50">
+              <div className="relative h-[58px] md:h-[68px] bg-surface-container-high border border-outline-variant/10 rounded-3xl flex items-center pl-5 pr-2 md:px-5 gap-3 shadow-lg md:shadow-2xl focus-within:border-primary/50">
                 <HelpCircle className="w-5 h-5 text-on-surface-variant/30 shrink-0" />
                 <input
                   type="text"
@@ -505,7 +517,7 @@ export default function AssistantPage() {
                   <Send className="w-5 h-5" />
                 </button>
               </div>
-              <p className="lm-hide-on-kb mt-2 md:mt-3 text-center text-[9px] font-bold text-on-surface-variant/30 uppercase tracking-[0.3em]">
+              <p className="lm-hide-on-kb mt-2 md:mt-3 text-center text-[9px] font-bold text-on-surface-variant/40 uppercase tracking-[0.2em] md:tracking-[0.3em]">
                 AI responses are for educational purposes only
               </p>
             </form>
