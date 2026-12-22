@@ -1,20 +1,8 @@
 import { createServerClient } from "@supabase/auth-helpers-nextjs";
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { 
-  ArrowRight, 
-  MessageSquare, 
-  FileText, 
-  Scale, 
-  Users, 
-  HelpCircle, 
-  Upload,
-  Search,
-  BookMarked,
-  Gavel,
-  PlaySquare,
-  UsersRound,
-} from "lucide-react";
+import { NAV_LINKS } from "@/components/navLinks";
+import { ArrowRight, Search, BookMarked } from "lucide-react";
 import ContinueLearning from "@/components/ContinueLearning";
 import { StreakBadge } from "@/components/StreakTracker";
 
@@ -73,25 +61,15 @@ async function getDashboardData() {
 export default async function DashboardPage() {
   const { user, dailyInsight } = await getDashboardData();
 
-  const quickAccess = [
-    { title: "AI Assistant", icon: MessageSquare, href: "/assistant" },
-    { title: "Smart Notes", icon: FileText, href: "/notes" },
-    { title: "Case Law", icon: Scale, href: "/authorities/cases" },
-    { title: "Study Groups", icon: Users, href: "/groups" },
-    { title: "Q&A Forum", icon: HelpCircle, href: "/community" },
-    { title: "Contribute", icon: Upload, href: "/contribute" },
-  ];
-
-  const phoneQuickAccess = [
-    { title: "Assistant", icon: MessageSquare, href: "/assistant" },
-    { title: "Notes", icon: FileText, href: "/notes" },
-    { title: "Case Law", icon: Scale, href: "/authorities/cases" },
-    { title: "Coach", icon: Gavel, href: "/coach" },
-    { title: "Videos", icon: PlaySquare, href: "/videos" },
-    { title: "Groups", icon: UsersRound, href: "/groups" },
-    { title: "Q&A", icon: HelpCircle, href: "/community" },
-    { title: "Contribute", icon: Upload, href: "/contribute" },
-  ];
+  // Same names, icons and links as the menu, so they never disagree.
+  // Where a shortcut opens, when it isn't the menu page itself.
+  const OPENS: Record<string, string> = { "/authorities": "/authorities/cases" };
+  const pick = (hrefs: string[]) =>
+    hrefs.map((h) => NAV_LINKS.find((l) => l.href === h)!).filter(Boolean);
+  const quickAccess = pick(["/assistant", "/notes", "/authorities", "/groups", "/community", "/contribute"])
+    .map((l) => ({ title: l.label, icon: l.icon, href: OPENS[l.href] ?? l.href }));
+  const phoneQuickAccess = pick(["/assistant", "/notes", "/authorities", "/coach", "/videos", "/groups", "/community", "/contribute"])
+    .map((l) => ({ title: l.shortLabel ?? l.label, icon: l.icon, href: OPENS[l.href] ?? l.href }));
 
   return (
     <div className="min-h-screen bg-surface text-on-surface p-6 md:p-12 pb-32 md:pb-12 transition-colors duration-300">
