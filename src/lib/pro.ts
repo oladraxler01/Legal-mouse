@@ -11,11 +11,11 @@ const num = (v: string | undefined, d: number) => {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : d;
 };
 
-/** Prices are set in Vercel (PRO_MONTHLY_PRICE_NGN, PRO_YEARLY_PRICE_NGN); defaults ₦2,000 and ₦18,000. */
+/** Prices are set in Vercel (PRO_MONTHLY_PRICE_NGN, PRO_YEARLY_PRICE_NGN); defaults ₦3,500 and ₦31,500 (25% off 12 months). */
 export function proPlans() {
   return {
-    monthly: { id: "monthly" as const, name: "Legal Mouse Pro: Monthly", priceNgn: num(process.env.PRO_MONTHLY_PRICE_NGN, 2000), months: 1 },
-    yearly: { id: "yearly" as const, name: "Legal Mouse Pro: Yearly", priceNgn: num(process.env.PRO_YEARLY_PRICE_NGN, 18000), months: 12 },
+    monthly: { id: "monthly" as const, name: "Legal Mouse Pro: Monthly", priceNgn: num(process.env.PRO_MONTHLY_PRICE_NGN, 3500), months: 1 },
+    yearly: { id: "yearly" as const, name: "Legal Mouse Pro: Yearly", priceNgn: num(process.env.PRO_YEARLY_PRICE_NGN, 31500), months: 12 },
   };
 }
 

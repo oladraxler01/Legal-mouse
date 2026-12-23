@@ -33,8 +33,8 @@ export default function ProPage() {
     { icon: Users, label: "Groups, community", free: "✓", pro: "✓" },
   ];
 
-  const monthly = s?.plans.monthly.priceNgn ?? 2000;
-  const yearly = s?.plans.yearly.priceNgn ?? 18000;
+  const monthly = s?.plans.monthly.priceNgn ?? 3500;
+  const yearly = s?.plans.yearly.priceNgn ?? 31500;
   const save = Math.round((1 - yearly / (monthly * 12)) * 100);
   const price = plan === "yearly" ? yearly : monthly;
 
