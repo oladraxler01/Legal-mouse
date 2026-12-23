@@ -2,6 +2,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateObject } from "ai";
 import { z } from "zod";
 import { getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
+import { limitResponse, refundQuota, spendQuota } from "@/lib/pro";
 import { DOC_MAX_CHARS, MAX_DOCS_PER_BRIEF } from "@/lib/assistantDocs";
 
 export const maxDuration = 60;
@@ -36,7 +37,8 @@ const DOCS_RULES = `The student attached the documents below (judgments, case fi
 type Memory = { title: string; extract: string };
 
 export async function POST(req: Request) {
-  if (!(await getSessionUser())) return unauthorizedResponse();
+  const user = await getSessionUser();
+  if (!user) return unauthorizedResponse();
 
   let body: { messages?: InMessage[]; memory?: Memory[]; documents?: InDoc[] };
   try {
@@ -52,6 +54,8 @@ export async function POST(req: Request) {
   if (!messages.length || messages[messages.length - 1].role !== "user") {
     return Response.json({ error: "No question provided." }, { status: 400 });
   }
+  const quota = await spendQuota(user.id, "assistant");
+  if (!quota.ok) return limitResponse("assistant", quota);
 
   const memory = (body.memory || [])
     .filter((m) => m && typeof m.title === "string" && typeof m.extract === "string")
@@ -96,6 +100,7 @@ export async function POST(req: Request) {
     }
   }
 
+  await refundQuota(user.id, "assistant");
   return Response.json(
     { error: quotaHit ? "LegalMouse has reached its usage limit for now. Try again in a minute." : "LegalMouse couldn't answer just now. Please try again." },
     { status: quotaHit ? 429 : 502 }

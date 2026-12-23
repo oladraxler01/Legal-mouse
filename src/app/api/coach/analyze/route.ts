@@ -1,4 +1,5 @@
 import { getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
+import { limitResponse, spendQuota } from "@/lib/pro";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateObject } from "ai";
 import { z } from "zod";
@@ -85,7 +86,10 @@ Rule on the exchange that just happened between the student and opposing counsel
 }
 
 export async function POST(req: Request) {
-  if (!(await getSessionUser())) return unauthorizedResponse();
+  const user = await getSessionUser();
+  if (!user) return unauthorizedResponse();
+  const quota = await spendQuota(user.id, "coach_turns");
+  if (!quota.ok) return limitResponse("coach", quota);
 
   const body = await req.json().catch(() => ({}));
   const transcript: string = typeof body.transcript === "string" ? body.transcript : "";

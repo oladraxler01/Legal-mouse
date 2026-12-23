@@ -1,11 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getAdminSupabase } from "@/lib/supabaseAdmin";
 import { creditPaystackReference, paystackEnabled } from "@/lib/svBilling";
+import { creditProReference, isProReference } from "@/lib/proBilling";
 
 export const runtime = "nodejs";
 
 /**
- * Paystack webhook (set the URL in Paystack: Settings → API Keys & Webhooks → /api/supervisor/pay/webhook).
+ * Paystack webhook for Project Supervisor and Legal Mouse Pro (set the URL in Paystack: Settings → API Keys & Webhooks → /api/supervisor/pay/webhook).
  * Credits access even if the student closes the tab before returning. Signed with the secret key.
  */
 export async function POST(req: Request) {
@@ -18,7 +19,9 @@ export async function POST(req: Request) {
   const event = JSON.parse(raw) as { event?: string; data?: { reference?: string } };
   if (event.event === "charge.success" && event.data?.reference) {
     // Re-verify with Paystack rather than trusting the payload.
-    await creditPaystackReference(getAdminSupabase(), event.data.reference);
+    const ref = event.data.reference;
+    if (isProReference(ref)) await creditProReference(getAdminSupabase(), ref);
+    else await creditPaystackReference(getAdminSupabase(), ref);
   }
   return new Response("ok");
 }

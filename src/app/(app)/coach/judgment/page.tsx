@@ -1,4 +1,5 @@
 "use client";
+import { handleLimit } from "@/lib/proClient";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -50,6 +51,7 @@ export default function JudgmentPage() {
         body: JSON.stringify({ history: hearing, issues: s.issues, caseTitle: s.caseTitle, documents: s.documents, caseNature: s.caseNature }),
       });
       const data = await res.json().catch(() => ({}));
+      handleLimit(res, data);
       if (!res.ok) throw new Error(data.error || "The judgment couldn't be written just now. Please try again.");
       setJudgment(data);
       localStorage.setItem(JUDGMENT_KEY, JSON.stringify(data));

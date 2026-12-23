@@ -1,4 +1,6 @@
 "use client";
+import { bumpUsage, handleLimit } from "@/lib/proClient";
+import UsageMeter from "@/components/pro/UsageMeter";
 
 import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -14,8 +16,7 @@ import {
   ChevronUp,
   Clock,
   Hand,
-  ArrowRight,
-} from "lucide-react";
+  ArrowRight, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import ProcedureBriefing from "./ProcedureBriefing";
 import ModeChooser from "./ModeChooser";
@@ -160,6 +161,7 @@ function CoachPageContent() {
 
   const [isCaseInitialized, setIsCaseInitialized] = useState(false);
   const [isBriefing, setIsBriefing] = useState(false);
+  const [startingSession, setStartingSession] = useState(false);
   const [caseNature, setCaseNature] = useState<CaseNature | null>(null);
   const [intakeMethod, setIntakeMethod] = useState<'AI_SCENARIO' | 'CUSTOM_UPLOAD' | null>(null);
   const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null);
@@ -400,6 +402,7 @@ Extra Context: ${activeSimulationContext}
         }),
       });
 
+      if (response.status === 402) handleLimit(response, await response.clone().json().catch(() => ({})));
       if (response.ok) {
         const data = await response.json();
         
@@ -485,6 +488,7 @@ Extra Context: ${activeSimulationContext}
         }),
       });
 
+      if (response.status === 402) handleLimit(response, await response.clone().json().catch(() => ({})));
       if (response.ok) {
         const data = await response.json();
         
@@ -642,6 +646,7 @@ Extra Context: ${activeSimulationContext}
           }),
         });
 
+        if (response.status === 402) handleLimit(response, await response.clone().json().catch(() => ({})));
         if (response.ok) {
           const data = await response.json();
           if (data.warnings && data.warnings.length > 0) {
@@ -887,9 +892,22 @@ Extra Context: ${activeSimulationContext}
             {/* Step C: Initialize */}
             <AnimatePresence>
               {(selectedScenarioId || intakeMethod === 'CUSTOM_UPLOAD') && (
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="pt-8 border-t border-outline-variant/10 flex justify-end">
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="pt-8 border-t border-outline-variant/10 flex flex-col-reverse sm:flex-row items-center sm:justify-end gap-3">
+                  <UsageMeter feature="coach" />
                   <button
-                    onClick={() => {
+                    disabled={startingSession}
+                    onClick={async () => {
+                      // Each new courtroom uses one of this week's free Coach sessions.
+                      setStartingSession(true);
+                      const key = crypto.randomUUID();
+                      const res = await fetch("/api/pro/use", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ feature: "coach", key }),
+                      }).catch(() => null);
+                      setStartingSession(false);
+                      if (res && handleLimit(res, await res.json().catch(() => ({})))) return;
+                      if (res?.ok) bumpUsage("coach");
                       if (intakeMethod === 'AI_SCENARIO' && selectedScenarioId && caseNature) {
                         const scenario = PREDEFINED_SCENARIOS[caseNature].find(s => s.id === selectedScenarioId);
                         if (scenario) {
@@ -910,7 +928,7 @@ Extra Context: ${activeSimulationContext}
                     }}
                     className="px-8 py-4 bg-primary text-on-primary font-black uppercase tracking-widest rounded-lg shadow-lg hover:bg-primary/90 transition-all flex items-center gap-3"
                   >
-                    Initialize Courtroom <ArrowRight className="w-5 h-5" />
+                    Initialize Courtroom {startingSession ? <Loader2 className="w-5 h-5 animate-spin" /> : <ArrowRight className="w-5 h-5" />}
                   </button>
                 </motion.div>
               )}

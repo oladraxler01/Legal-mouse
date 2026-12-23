@@ -4,6 +4,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText } from "ai";
 import { getServerSupabase, getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
 import { DOC_MAX_CHARS } from "@/lib/assistantDocs";
+import { limitResponse, refundQuota, spendQuota } from "@/lib/pro";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -124,28 +125,43 @@ async function readNote(id: string): Promise<Omit<Result, "truncated"> | { error
 }
 
 export async function POST(req: Request) {
-  if (!(await getSessionUser())) return unauthorizedResponse();
+  const user = await getSessionUser();
+  if (!user) return unauthorizedResponse();
+  const charge = async () => {
+    const q = await spendQuota(user.id, "documents");
+    return q.ok ? null : limitResponse("documents", q);
+  };
   try {
     let out: Omit<Result, "truncated"> | { error: string; status: number };
     if ((req.headers.get("content-type") || "").includes("application/json")) {
       const body = await req.json().catch(() => null);
       const noteId = typeof body?.noteId === "string" ? body.noteId : "";
       if (!/^[0-9a-f-]{36}$/i.test(noteId)) return Response.json({ error: "Pick a note." }, { status: 400 });
+      const blocked = await charge();
+      if (blocked) return blocked;
       out = await readNote(noteId);
     } else {
       const form = await req.formData().catch(() => null);
       const file = form?.get("file");
       if (!(file instanceof File)) return Response.json({ error: "No file uploaded." }, { status: 400 });
+      if (file.size > MAX_BYTES) return Response.json({ error: "That file is larger than 15 MB." }, { status: 413 });
+      const blocked = await charge();
+      if (blocked) return blocked;
       out = await readFile(file);
     }
-    if ("error" in out) return Response.json({ error: out.error }, { status: out.status });
+    if ("error" in out) {
+      await refundQuota(user.id, "documents");
+      return Response.json({ error: out.error }, { status: out.status });
+    }
     const text = tidy(out.text);
     if (!text.replace(/\[Page \d+\]/g, "").trim()) {
+      await refundQuota(user.id, "documents");
       return Response.json({ error: "No readable text found in that document. Try a clearer photo or the Word version." }, { status: 422 });
     }
     return Response.json({ name: out.name.slice(0, 120), pages: out.pages, text: text.slice(0, DOC_MAX_CHARS), truncated: text.length > DOC_MAX_CHARS });
   } catch (err) {
     console.error("Assistant document failed:", err);
+    await refundQuota(user.id, "documents");
     return Response.json({ error: "Couldn't read that document. Try saving it again as PDF or .docx." }, { status: 422 });
   }
 }

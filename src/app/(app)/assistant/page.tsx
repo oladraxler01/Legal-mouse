@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import SimpleMarkdown from "@/components/assistant/SimpleMarkdown";
 import AttachSheet from "@/components/assistant/AttachSheet";
+import UsageMeter from "@/components/pro/UsageMeter";
+import { bumpUsage, handleLimit } from "@/lib/proClient";
 import { MAX_DOCS_PER_BRIEF, type BriefDoc, type DocSource } from "@/lib/assistantDocs";
 import {
   type Brief,
@@ -159,6 +161,11 @@ export default function AssistantPage() {
     try {
       const res = await req;
       const data = await res.json().catch(() => ({}));
+      if (handleLimit(res, data)) {
+        setPending((prev) => prev.filter((p) => p.id !== id));
+        return;
+      }
+      if (res.ok) bumpUsage("documents");
       setPending((prev) =>
         prev.map((p) =>
           p.id !== id ? p : res.ok && data.text
@@ -233,6 +240,15 @@ export default function AssistantPage() {
         }),
       });
       const data = await res.json().catch(() => ({}));
+      if (handleLimit(res, data)) {
+        // Not answered: take the question back off the screen and put it in the box again.
+        setBriefs((prev) => (base.messages.length ? prev.map((b) => (b.id === base.id ? base : b)) : prev.filter((b) => b.id !== base.id)));
+        setPending((prev) => [...prev, ...readyDocs]);
+        setInput(raw);
+        setIsLoading(false);
+        return;
+      }
+      if (res.ok) bumpUsage("assistant");
       if (res.ok && data.reply) {
         const sources: DocSource[] = Array.isArray(data.sources)
           ? data.sources
@@ -680,6 +696,7 @@ export default function AssistantPage() {
                 ))}
               </div>
             )}
+            <UsageMeter feature="assistant" />
             <input ref={fileRef} type="file" hidden multiple accept=".pdf,.docx,.txt,.md,application/pdf,image/*" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
             <input ref={photoRef} type="file" hidden accept="image/*" capture="environment" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
             <form

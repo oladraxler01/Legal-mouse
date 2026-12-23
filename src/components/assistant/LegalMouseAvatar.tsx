@@ -1,4 +1,5 @@
 "use client";
+import { bumpUsage, handleLimit } from "@/lib/proClient";
 
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence, useMotionValue } from "framer-motion";
@@ -141,7 +142,14 @@ export default function LegalMouseAvatar() {
           speakReply("Please log in again so I can help you.");
           return;
         }
+        if (res.status === 402) {
+          const body = await res.json().catch(() => ({}));
+          handleLimit(res, body);
+          speakReply("You've used today's free questions. You can go Pro to keep going.");
+          return;
+        }
         if (!res.ok) throw new Error("API error");
+        bumpUsage("assistant");
 
         const data = await res.json();
         speakReply(data.reply || "Sorry, I didn't get a response.");

@@ -1,4 +1,5 @@
 "use client";
+import ProTag from "@/components/pro/ProTag";
 
 import { useState, useEffect } from "react";
 import { 
@@ -314,7 +315,7 @@ export default function ProfilePage() {
                 </div>
               ) : (
                 <>
-                  <h2 className="font-headline text-3xl font-bold mb-2">{profile.full_name}</h2>
+                  <h2 className="font-headline text-3xl font-bold mb-2 flex items-center gap-3 flex-wrap">{profile.full_name} <ProTag className="text-xs px-2.5 py-1" /></h2>
                   <p className="text-white/60 font-body mb-6">{userEmail}</p>
                   <div className="flex flex-wrap justify-center md:justify-start gap-3">
                     <span className="bg-primary/30 text-white text-xs font-bold uppercase tracking-wider px-4 py-1.5 rounded-full border border-white/10">

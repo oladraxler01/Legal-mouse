@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/auth-helpers-nextjs";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { NAV_LINKS } from "@/components/navLinks";
+import ProRenewBanner from "@/components/pro/ProRenewBanner";
 import { ArrowRight, Search, BookMarked } from "lucide-react";
 import ContinueLearning from "@/components/ContinueLearning";
 import { StreakBadge } from "@/components/StreakTracker";
@@ -86,6 +87,8 @@ export default async function DashboardPage() {
           {user.initials}
         </div>
       </header>
+
+      <ProRenewBanner />
 
       {/* Search Bar */}
       <div className="relative mb-12 max-w-2xl">

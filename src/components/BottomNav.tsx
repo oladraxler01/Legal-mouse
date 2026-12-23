@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import ProBadge from "@/components/pro/ProBadge";
+import { formatDate, useProStatus } from "@/lib/proClient";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Download, LayoutGrid, Moon, Sun, X } from "lucide-react";
+import { Download, LayoutGrid, Moon, Sun, X, Crown } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 import { NAV_LINKS, MOBILE_PRIMARY, isActiveLink } from "./navLinks";
 import { useInstall } from "./pwa/useInstall";
@@ -14,6 +16,7 @@ export default function BottomNav() {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
   const [moreOpen, setMoreOpen] = useState(false);
+  const pro = useProStatus()?.pro;
   const [lastPath, setLastPath] = useState(pathname);
   const { mode: installMode, install } = useInstall();
   const [iosOpen, setIosOpen] = useState(false);
@@ -72,9 +75,23 @@ export default function BottomNav() {
                   );
                 })}
               </div>
+              <Link
+                href="/pro"
+                className="mx-5 mt-4 w-[calc(100%-2.5rem)] flex items-center gap-3 rounded-2xl bg-primary/10 px-5 py-4 text-primary text-sm font-bold"
+              >
+                <Crown className="w-5 h-5" />
+                {pro ? (
+                  <span className="flex-1 flex items-center justify-between gap-2">
+                    <ProBadge />
+                    <span className="text-xs font-semibold text-on-surface-variant whitespace-nowrap">Until {formatDate(pro.expires_at)}</span>
+                  </span>
+                ) : (
+                  "Go Pro · study without limits"
+                )}
+              </Link>
               <button
                 onClick={toggleTheme}
-                className="mx-5 mt-4 w-[calc(100%-2.5rem)] flex items-center justify-between rounded-2xl bg-surface-container px-5 py-4 text-on-surface"
+                className="mx-5 mt-3 w-[calc(100%-2.5rem)] flex items-center justify-between rounded-2xl bg-surface-container px-5 py-4 text-on-surface"
               >
                 <span className="flex items-center gap-3 text-sm font-bold">
                   {theme === "dark" ? <Sun className="w-5 h-5 text-primary" /> : <Moon className="w-5 h-5 text-primary" />}

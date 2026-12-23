@@ -6,6 +6,7 @@ import InstallBanner from "@/components/pwa/InstallBanner";
 import PushPrompt from "@/components/pwa/PushPrompt";
 import KeyboardWatcher from "@/components/pwa/KeyboardWatcher";
 import AmbassadorGuard from "@/components/pwa/AmbassadorGuard";
+import LimitSheet from "@/components/pro/LimitSheet";
 
 export default function AppLayout({
   children,
@@ -25,6 +26,7 @@ export default function AppLayout({
       <PushPrompt />
       <KeyboardWatcher />
       <AmbassadorGuard />
+      <LimitSheet />
     </div>
   );
 }

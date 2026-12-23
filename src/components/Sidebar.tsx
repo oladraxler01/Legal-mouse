@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Scale, Sun, Moon, ChevronDown, MoreHorizontal } from "lucide-react";
+import { Scale, Sun, Moon, ChevronDown, MoreHorizontal, Crown } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 import { NAV_LINKS, isActiveLink, type NavLink } from "./navLinks";
 import { createClient } from "@/lib/supabase";
+import ProBadge from "@/components/pro/ProBadge";
+import { formatDate, useProStatus } from "@/lib/proClient";
 
 function SidebarLink({ link, pathname, compact }: { link: NavLink; pathname: string; compact?: boolean }) {
   const { href, label, icon: Icon } = link;
@@ -51,6 +53,7 @@ export default function Sidebar() {
   }, []);
 
   const profileActive = isActiveLink(pathname, "/profile");
+  const pro = useProStatus()?.pro;
 
   return (
     <aside className="hidden md:flex flex-col w-64 h-[100dvh] fixed left-0 top-0 bg-surface border-r border-outline-variant/10 z-40 transition-colors duration-300">
@@ -93,6 +96,16 @@ export default function Sidebar() {
 
       {/* Theme toggle and account */}
       <div className="p-5 mt-auto border-t border-outline-variant/10 space-y-3">
+        {!pro && (
+          <Link
+            href="/pro"
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-colors ${
+              isActiveLink(pathname, "/pro") ? "bg-primary text-on-primary" : "bg-primary/10 text-primary hover:bg-primary/15"
+            }`}
+          >
+            <Crown className="h-4 w-4" /> Go Pro
+          </Link>
+        )}
         <button
           onClick={toggleTheme}
           className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-surface-container-low hover:bg-surface-container-high transition-colors text-on-surface-variant"
@@ -116,8 +129,13 @@ export default function Sidebar() {
             {(name || "U").charAt(0).toUpperCase()}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold text-on-surface truncate">{name || "My profile"}</p>
-            <p className="text-[10px] text-on-surface-variant font-medium truncate opacity-70">View profile & streak</p>
+            <p className="text-xs font-bold text-on-surface truncate flex items-center gap-1.5">
+              <span className="truncate">{name || "My profile"}</span>
+              {pro && <ProBadge className="shrink-0" />}
+            </p>
+            <p className="text-[10px] text-on-surface-variant font-medium truncate opacity-70">
+              {pro ? `Pro until ${formatDate(pro.expires_at)}` : "View profile & streak"}
+            </p>
           </div>
         </Link>
       </div>

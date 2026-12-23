@@ -1,4 +1,5 @@
 import { getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
+import { limitResponse, spendQuota } from "@/lib/pro";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateObject } from "ai";
 import { z } from "zod";
@@ -42,7 +43,10 @@ const schema = z.object({
 export type CoachJudgment = z.infer<typeof schema>;
 
 export async function POST(req: Request) {
-  if (!(await getSessionUser())) return unauthorizedResponse();
+  const user = await getSessionUser();
+  if (!user) return unauthorizedResponse();
+  const quota = await spendQuota(user.id, "coach_turns");
+  if (!quota.ok) return limitResponse("coach", quota);
 
   const body = await req.json().catch(() => ({}));
   const history: HistoryItem[] = Array.isArray(body.history) ? body.history.filter((h: HistoryItem) => h && typeof h.text === "string").slice(-40) : [];

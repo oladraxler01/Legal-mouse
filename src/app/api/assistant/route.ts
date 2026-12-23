@@ -1,11 +1,15 @@
 import { getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
+import { limitResponse, refundQuota, spendQuota } from "@/lib/pro";
 import { google } from '@ai-sdk/google';
 import { generateText } from 'ai';
 
 export const maxDuration = 30;
 
 export async function POST(req: Request) {
-  if (!(await getSessionUser())) return unauthorizedResponse();
+  const user = await getSessionUser();
+  if (!user) return unauthorizedResponse();
+  const quota = await spendQuota(user.id, "assistant");
+  if (!quota.ok) return limitResponse("assistant", quota);
   try {
     const { transcript } = await req.json();
 
@@ -25,6 +29,7 @@ export async function POST(req: Request) {
     return Response.json({ reply: text });
   } catch (error: any) {
     console.error('Assistant API Error:', error);
+    await refundQuota(user.id, "assistant");
     
     // Detect API quota limit exhaustion
     if (error.statusCode === 429 || (error.message && error.message.toLowerCase().includes('quota'))) {

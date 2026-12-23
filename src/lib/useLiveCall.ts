@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GoogleGenAI, Modality, type LiveServerMessage, type Session } from "@google/genai";
+import { bumpUsage, handleLimit } from "@/lib/proClient";
 import { LIVE_PAGES } from "./livePages";
 
 /*
@@ -51,6 +52,7 @@ export function useLiveCall({ onNavigate }: { onNavigate?: (path: string) => voi
   const sourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const playheadRef = useRef(0);
   const speakTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const tickTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const activeRef = useRef(false);
   const navRef = useRef(onNavigate);
   useEffect(() => {
@@ -75,6 +77,8 @@ export function useLiveCall({ onNavigate }: { onNavigate?: (path: string) => voi
     sessionRef.current = null;
     stopPlayback();
     if (speakTimerRef.current) clearInterval(speakTimerRef.current);
+    if (tickTimerRef.current) clearInterval(tickTimerRef.current);
+    tickTimerRef.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     micCtxRef.current?.close().catch(() => {});
@@ -161,6 +165,10 @@ export function useLiveCall({ onNavigate }: { onNavigate?: (path: string) => voi
       await Promise.all([outCtx.resume(), micCtx.resume()]);
 
       const res = await fetch("/api/live/token", { method: "POST" });
+      if (res.status === 402) {
+        handleLimit(res, await res.json().catch(() => ({})));
+        throw Object.assign(new Error("limit"), { limit: true });
+      }
       if (!res.ok) throw Object.assign(new Error("unavailable"), { fallback: true });
       const { token, model } = await res.json();
       if (!activeRef.current) return true;
@@ -208,9 +216,29 @@ export function useLiveCall({ onNavigate }: { onNavigate?: (path: string) => voi
         setState((s) => (s === "error" ? s : ctx.currentTime < playheadRef.current ? "speaking" : "listening"));
       }, 150);
       setState("listening");
+
+      // Each minute of the call uses a minute of today's call time (the first was used to start it).
+      bumpUsage("voice", 60);
+      tickTimerRef.current = setInterval(async () => {
+        if (!activeRef.current) return;
+        const r = await fetch("/api/live/tick", { method: "POST" }).catch(() => null);
+        if (!r || !activeRef.current) return;
+        if (r.status === 402) {
+          handleLimit(r, await r.json().catch(() => ({})));
+          setError("You've used today's call time.");
+          setState("error");
+          end();
+        } else if (r.ok) bumpUsage("voice", 60);
+      }, 60_000);
       return true;
     } catch (e) {
       const fallback = (e as { fallback?: boolean })?.fallback;
+      if ((e as { limit?: boolean })?.limit) {
+        end();
+        setError("You've used today's call time.");
+        setState("error");
+        return true;
+      }
       const denied = e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "SecurityError");
       end();
       if (fallback) {

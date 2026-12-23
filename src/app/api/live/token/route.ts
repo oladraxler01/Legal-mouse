@@ -1,5 +1,6 @@
 import { GoogleGenAI, Modality, Type } from "@google/genai";
 import { getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
+import { limitResponse, spendQuota } from "@/lib/pro";
 import { LIVE_PAGES } from "@/lib/livePages";
 
 /*
@@ -15,7 +16,10 @@ If the student is interrupted or changes topic, follow them. If they ask to open
 Speak in clear Nigerian-friendly English and understand Nigerian accents and Pidgin phrases, but reply in standard English.`;
 
 export async function POST() {
-  if (!(await getSessionUser())) return unauthorizedResponse();
+  const user = await getSessionUser();
+  if (!user) return unauthorizedResponse();
+  const quota = await spendQuota(user.id, "voice", { amount: 60 });
+  if (!quota.ok) return limitResponse("voice", quota);
 
   const keys = [process.env.GOOGLE_GENERATIVE_AI_API_KEY, process.env.NEXT_PUBLIC_GEMINI_API_KEY, process.env.GEMINI_API_KEY_BACKUP].filter(
     (k): k is string => !!k

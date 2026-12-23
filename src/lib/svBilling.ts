@@ -48,7 +48,7 @@ export function svPlans(): Record<SvPlanKind, SvPlan> {
 export const paystackEnabled = () => !!process.env.PAYSTACK_SECRET_KEY;
 
 export async function paystack<T = unknown>(path: string, init?: RequestInit): Promise<{ status: boolean; message: string; data: T }> {
-  const res = await fetch(`https://api.paystack.co${path}`, {
+  const res = await fetch(`${process.env.PAYSTACK_BASE_URL || "https://api.paystack.co"}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, "Content-Type": "application/json", ...(init?.headers || {}) },
     cache: "no-store",
