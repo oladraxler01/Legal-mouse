@@ -5,7 +5,7 @@ import ThemeProvider from "@/components/ThemeProvider";
 import LaunchIntro from "@/components/pwa/LaunchIntro";
 import ServiceWorker from "@/components/pwa/ServiceWorker";
 import { SPLASH_SCREENS } from "@/lib/splashScreens";
-import { SITE } from "@/lib/seo";
+import { OG_IMAGE, SITE } from "@/lib/seo";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -43,8 +43,8 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   applicationName: "Legal Mouse",
   keywords: ["Nigerian law students", "LL.B. notes Nigeria", "Nigerian Law School", "moot court", "Nigerian case law", "law study app", "Bar Finals", "NALT citation"],
-  openGraph: { siteName: "Legal Mouse", type: "website", locale: "en_NG", title: "Legal Mouse · The study app for Nigerian law students", description: DESCRIPTION },
-  twitter: { card: "summary_large_image", title: "Legal Mouse · The study app for Nigerian law students", description: DESCRIPTION },
+  openGraph: { siteName: "Legal Mouse", type: "website", locale: "en_NG", title: "Legal Mouse · The study app for Nigerian law students", description: DESCRIPTION, images: [OG_IMAGE] },
+  twitter: { card: "summary_large_image", title: "Legal Mouse · The study app for Nigerian law students", description: DESCRIPTION, images: [OG_IMAGE.url] },
   ...(process.env.GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } } : {}),
   appleWebApp: {
     capable: true,

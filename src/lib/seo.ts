@@ -3,14 +3,17 @@ import type { Metadata } from "next";
 /** The site's public address. Set NEXT_PUBLIC_SITE_URL in Vercel (e.g. https://legal-mouse.app). */
 export const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://legal-mouse.vercel.app").replace(/\/$/, "");
 
+/** The link preview picture (1200 x 630). */
+export const OG_IMAGE = { url: "/og.jpg", width: 1200, height: 630, alt: "Legal Mouse: the study app for Nigerian law students" };
+
 /** Title, description, link preview and canonical address for one public page. */
 export function pageMeta(title: string, description: string, path: string): Metadata {
   return {
     title,
     description,
     alternates: { canonical: path },
-    openGraph: { title, description, url: path, siteName: "Legal Mouse", type: "website", locale: "en_NG" },
-    twitter: { card: "summary_large_image", title, description },
+    openGraph: { title, description, url: path, siteName: "Legal Mouse", type: "website", locale: "en_NG", images: [OG_IMAGE] },
+    twitter: { card: "summary_large_image", title, description, images: [OG_IMAGE.url] },
   };
 }
 
