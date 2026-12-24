@@ -1,16 +1,15 @@
-import TopNav from "@/components/TopNav";
-import Footer from "@/components/Footer";
+import SiteHeader from "@/components/site/SiteHeader";
+import SiteFooter from "@/components/site/SiteFooter";
+import SiteMotion from "@/components/site/SiteMotion";
+import "./site.css";
 
-export default function MarketingLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
-    <>
-      <TopNav />
+    <div className="lms">
+      <SiteHeader />
       {children}
-      <Footer />
-    </>
+      <SiteFooter />
+      <SiteMotion />
+    </div>
   );
 }

@@ -1,189 +1,144 @@
-"use client";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { BookOpen, Check, ChevronDown, CircleCheck, CreditCard, Crown, FileText, Gavel, Landmark, Mail, MessageSquare, Phone, ShieldCheck, Smartphone, Users } from "lucide-react";
+import Countdown from "@/components/site/Countdown";
+import { Words } from "@/components/site/bits";
+import Plans from "@/components/site/pricing/Plans";
+import Faq from "@/components/site/pricing/Faq";
+import { proLimits, proPlans } from "@/lib/pro";
+import { svPlans } from "@/lib/svBilling";
+import { SIGNUP_HREF, WAITLIST_MODE } from "@/lib/waitlistMode";
 
-import { CheckCircle2, Sparkles } from "lucide-react";
-import { motion } from "framer-motion";
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.5 } },
+export const metadata: Metadata = {
+  title: "Pricing · Legal Mouse",
+  description: "Legal Mouse is free to start. Pro gives unlimited AI questions, documents and Coach sessions. Paid in naira through Paystack, with no automatic charges.",
 };
 
-const stagger = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.15 } },
-};
+const ngn = (n: number) => `₦${n.toLocaleString("en-NG")}`;
 
 export default function PricingPage() {
+  const plans = proPlans();
+  const limits = proLimits();
+  const sv = svPlans().student;
+  const free = {
+    assistant: limits.assistant.free,
+    documents: limits.documents.free,
+    coach: limits.coach.free,
+    voiceMin: Math.round(limits.voice.free / 60),
+  };
+  const proVoiceMin = Math.round((limits.voice.pro ?? 3600) / 60);
+  const cta = WAITLIST_MODE ? "Join the waitlist" : "Get started";
+
+  const rows: [typeof Users, string, string, string][] = [
+    [MessageSquare, "AI Assistant", `${free.assistant} a day`, "Unlimited"],
+    [FileText, "Documents in the Assistant", `${free.documents} a day`, "Unlimited"],
+    [Gavel, "AI Coach sessions", `${free.coach} a week`, "Unlimited"],
+    [Phone, "Voice calls with the mouse", `${free.voiceMin} min a day`, `${proVoiceMin} min a day`],
+    [BookOpen, "Notes, cases, videos", "yes", "yes"],
+    [Users, "Groups and community", "yes", "yes"],
+    [Users, "Mock trials with friends", "yes", "yes"],
+  ];
+  const cell = (v: string) => (v === "yes" ? <Check /> : v);
+
+  const faq: [string, string][] = [
+    ["Will I be charged automatically?", "No. Pro does not renew by itself. Before it ends we remind you, and you choose whether to pay again."],
+    ["How can I pay?", "Through Paystack: debit card, bank transfer or USSD. You get a receipt by email."],
+    ["What happens when Pro ends?", "You go back to the free limits. Your notes, chats and projects stay."],
+    ["Is Project Supervisor part of Pro?", `No. It is a separate plan for your final-year project: ${ngn(sv.priceNgn)} for ${sv.months} months.`],
+    ["Do free limits reset?", "Yes. Assistant, document and voice limits reset every midnight (Nigeria time). Coach sessions reset every Monday."],
+  ];
+
   return (
-    <div className="flex-grow flex flex-col items-center pt-24 pb-32 px-6 relative w-full overflow-hidden">
-      {/* Top half background (Light Purple) */}
-      <div className="absolute top-0 left-0 w-full h-[65%] bg-primary/5 -z-20"></div>
-      
-      {/* Background Pattern */}
-      <div 
-        className="absolute inset-0 -z-10 opacity-10 pointer-events-none" 
-        style={{
-          backgroundImage: 'radial-gradient(circle at 2px 2px, #000 1px, transparent 0)',
-          backgroundSize: '24px 24px'
-        }}
-      ></div>
-
-      {/* Hero Header */}
-      <motion.header 
-        className="max-w-3xl text-center mb-20"
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true, margin: "-50px" }}
-        variants={stagger}
+    <main>
+      <section
+        className="hero photo-hero price-hero"
+        style={{ backgroundImage: "linear-gradient(180deg,#22003fdd 0%,#4a0090cc 55%,#2a0050f0 100%), url(/images/site/pricing-hero.webp)" }}
       >
-        <motion.h1 variants={fadeUp} className="font-headline font-bold text-5xl md:text-6xl text-on-surface mb-6 tracking-tight">
-          Clarity at every scale.
-        </motion.h1>
-        <motion.p variants={fadeUp} className="font-body text-xl text-on-surface-variant leading-relaxed max-w-2xl mx-auto">
-          Whether you are an independent researcher or a major firm, choose the level of curation that fits your practice.
-        </motion.p>
-      </motion.header>
-
-      {/* Pricing Cards Section */}
-      <motion.div 
-        className="w-full max-w-6xl grid grid-cols-1 md:grid-cols-3 gap-8 mb-32 items-stretch"
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true, margin: "-50px" }}
-        variants={stagger}
-      >
-        
-        {/* Tier 1: Scholar */}
-        <motion.div variants={fadeUp} className="bg-surface-container-lowest rounded-xl p-10 flex flex-col transition-all duration-300 shadow-sm border border-outline-variant/20">
-          <div className="mb-8">
-            <h3 className="font-headline text-2xl text-on-surface mb-2">Scholar</h3>
-            <p className="font-body text-on-surface-variant mb-6 text-base">For independent study and basic research.</p>
-            <div className="flex items-baseline gap-1">
-              <span className="font-headline font-semibold text-5xl text-on-surface">Free</span>
-            </div>
+        <div style={{ position: "relative", zIndex: 2, maxWidth: 820, margin: "0 auto" }}>
+          <span className="badge rv in"><Crown /> Pricing · in naira, no surprises</span>
+          <h1 className="hl">
+            <Words text="Free to start." />
+            <br />
+            <Words text="Pro when you need more." start={0.42} />
+          </h1>
+          <p>
+            Use Legal Mouse free every day. When you need more questions, documents or Coach sessions, go Pro from{" "}
+            <b style={{ color: "#fff" }}>{ngn(plans.monthly.priceNgn)} a month</b>. No automatic charges, ever.
+          </p>
+          <div className="ctas">
+            <a href="#plans" className="btn w">See the plans <ChevronDown /></a>
+            <Link href={SIGNUP_HREF} className="btn g">{cta}</Link>
           </div>
-          <ul className="space-y-4 mb-10 flex-grow">
-            <li className="flex items-start gap-3">
-              <CheckCircle2 className="text-primary fill-primary text-white w-5 h-5 mt-0.5 shrink-0" />
-              <span className="font-body text-on-surface text-[15px]">Access to public case law database</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <CheckCircle2 className="text-primary fill-primary text-white w-5 h-5 mt-0.5 shrink-0" />
-              <span className="font-body text-on-surface text-[15px]">Basic text search</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <CheckCircle2 className="text-primary fill-primary text-white w-5 h-5 mt-0.5 shrink-0" />
-              <span className="font-body text-on-surface text-[15px]">Save up to 50 citations</span>
-            </li>
-          </ul>
-          <button className="w-full py-3.5 rounded-md font-label text-sm font-semibold text-primary border border-outline-variant/30 hover:bg-primary/5 transition-colors">
-            Start Free
-          </button>
-        </motion.div>
-
-        {/* Tier 2: Counsel (Highlighted) */}
-        <motion.div variants={fadeUp} className="bg-surface-container-lowest rounded-xl p-10 flex flex-col relative shadow-md border border-primary/20">
-          <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-[#d7b4fc] text-[#551a8b] font-label text-xs font-bold px-4 py-1.5 rounded-full uppercase tracking-wider">
-            Most Popular
-          </div>
-          <div className="mb-8 mt-2">
-            <h3 className="font-headline font-semibold text-3xl text-on-surface mb-2 flex items-center gap-2">
-              Counsel
-              <Sparkles className="text-primary w-5 h-5 fill-primary" />
-            </h3>
-            <p className="font-body text-on-surface-variant mb-6 text-base">Advanced intelligence for active practitioners.</p>
-            <div className="flex items-baseline gap-1">
-              <span className="font-headline font-semibold text-5xl text-on-surface">$49</span>
-              <span className="font-body text-on-surface-variant text-base">/month</span>
-            </div>
-          </div>
-          <ul className="space-y-4 mb-10 flex-grow">
-            <li className="flex items-start gap-3">
-              <CheckCircle2 className="text-primary fill-primary text-white w-5 h-5 mt-0.5 shrink-0" />
-              <span className="font-body text-on-surface text-[15px]">Full database access</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <CheckCircle2 className="text-primary fill-primary text-white w-5 h-5 mt-0.5 shrink-0" />
-              <span className="font-body text-primary font-bold text-[15px]">AI Summarization tool</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <CheckCircle2 className="text-primary fill-primary text-white w-5 h-5 mt-0.5 shrink-0" />
-              <span className="font-body text-on-surface text-[15px]">Unlimited saved citations</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <CheckCircle2 className="text-primary fill-primary text-white w-5 h-5 mt-0.5 shrink-0" />
-              <span className="font-body text-on-surface text-[15px]">Priority email support</span>
-            </li>
-          </ul>
-          <button className="w-full py-3.5 rounded-md font-label text-sm font-semibold text-white bg-[#7f22ce] hover:bg-[#6b21a8] transition-colors shadow">
-            Subscribe to Counsel
-          </button>
-        </motion.div>
-
-        {/* Tier 3: Barrister */}
-        <motion.div variants={fadeUp} className="bg-surface-container-lowest rounded-xl p-10 flex flex-col transition-all duration-300 shadow-sm border border-outline-variant/20">
-          <div className="mb-8">
-            <h3 className="font-headline text-2xl text-on-surface mb-2">Barrister</h3>
-            <p className="font-body text-on-surface-variant mb-6 text-base">Enterprise scale curation and analysis.</p>
-            <div className="flex items-baseline gap-1">
-              <span className="font-headline font-semibold text-5xl text-on-surface">$499</span>
-              <span className="font-body text-on-surface-variant text-base">/year</span>
-            </div>
-          </div>
-          <ul className="space-y-4 mb-10 flex-grow">
-            <li className="flex items-start gap-3">
-              <CheckCircle2 className="text-primary fill-primary text-white w-5 h-5 mt-0.5 shrink-0" />
-              <span className="font-body text-on-surface text-[15px]">Everything in Counsel</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <CheckCircle2 className="text-primary fill-primary text-white w-5 h-5 mt-0.5 shrink-0" />
-              <span className="font-body text-on-surface text-[15px]">Firm-wide collaborative workspaces</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <CheckCircle2 className="text-primary fill-primary text-white w-5 h-5 mt-0.5 shrink-0" />
-              <span className="font-body text-on-surface text-[15px]">Dedicated account manager</span>
-            </li>
-          </ul>
-          <button className="w-full py-3.5 rounded-md font-label text-sm font-semibold text-on-surface border border-outline-variant/30 hover:bg-surface-container-low transition-colors">
-            Contact Sales
-          </button>
-        </motion.div>
-
-      </motion.div>
-
-      {/* Frequently Asked Questions */}
-      <motion.div 
-        className="w-full max-w-4xl mx-auto mt-16 px-6"
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true, margin: "-50px" }}
-        variants={stagger}
-      >
-        <motion.h2 variants={fadeUp} className="font-headline font-bold text-3xl text-center text-on-surface mb-10 tracking-tight">
-          Frequently Asked Questions
-        </motion.h2>
-        <div className="space-y-6">
-          <motion.div variants={fadeUp} className="bg-surface-container-lowest rounded-xl p-8 shadow-sm border border-outline-variant/20">
-            <h4 className="font-headline font-semibold text-xl text-on-surface mb-3">Can I switch plans later?</h4>
-            <p className="font-body text-on-surface-variant text-[15px] leading-relaxed">
-              Absolutely. You can upgrade or downgrade your plan at any time from your account settings. Changes will be pro-rated for the remainder of your billing cycle.
-            </p>
-          </motion.div>
-          <motion.div variants={fadeUp} className="bg-surface-container-lowest rounded-xl p-8 shadow-sm border border-outline-variant/20">
-            <h4 className="font-headline font-semibold text-xl text-on-surface mb-3">What does &apos;Advanced AI case summaries&apos; include?</h4>
-            <p className="font-body text-on-surface-variant text-[15px] leading-relaxed">
-              Our AI models are trained specifically on legal corpus. They provide concise summaries of facts, procedural history, issues, holdings, and reasoning, highlighting key precedents automatically.
-            </p>
-          </motion.div>
-          <motion.div variants={fadeUp} className="bg-surface-container-lowest rounded-xl p-8 shadow-sm border border-outline-variant/20">
-            <h4 className="font-headline font-semibold text-xl text-on-surface mb-3">Is there a discount for non-profits or academic institutions?</h4>
-            <p className="font-body text-on-surface-variant text-[15px] leading-relaxed">
-              Yes, we offer specialized pricing for accredited academic institutions and registered 501(c)(3) organizations. Please contact our sales team for more information.
-            </p>
-          </motion.div>
         </div>
-      </motion.div>
+      </section>
 
-    </div>
+      <section className="sec" id="plans">
+        <div className="center">
+          <div className="kick rv"><Crown /> Plans</div>
+          <h2 className="h2 rv">Pick what fits your year.</h2>
+        </div>
+        <Plans
+          monthly={plans.monthly.priceNgn}
+          yearly={plans.yearly.priceNgn}
+          supervisor={sv.priceNgn}
+          supervisorMonths={sv.months}
+          free={free}
+          proVoiceMin={proVoiceMin}
+          signupHref={SIGNUP_HREF}
+          ctaLabel={cta}
+          proHref={WAITLIST_MODE ? SIGNUP_HREF : "/pro"}
+          svHref={WAITLIST_MODE ? SIGNUP_HREF : "/supervisor"}
+        />
+      </section>
+
+      <section className="sec soft">
+        <div className="center">
+          <div className="kick rv"><CircleCheck /> Compare</div>
+          <h2 className="h2 rv">Free vs Pro, line by line.</h2>
+          <p className="lead rv" style={{ marginTop: 8 }}>The same limits you see in the app.</p>
+        </div>
+        <div className="tbl rv">
+          <div className="tr th"><span>WHAT YOU GET</span><span>FREE</span><span className="pc">PRO</span></div>
+          {rows.map(([Icon, t, f, p], k) => (
+            <div key={t + k} className="tr rv" style={{ transitionDelay: `${k * 0.07}s` }}>
+              <span className="feat"><Icon className="P" />{t}</span>
+              <span>{cell(f)}</span>
+              <span className="pc">{cell(p)}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="sec center">
+        <div className="kick rv"><ShieldCheck /> Safe payments</div>
+        <h2 className="h2 rv">Pay the way you already pay.</h2>
+        <p className="lead rv" style={{ marginTop: 8 }}>Secured by Paystack. Pro turns on the moment your payment is confirmed.</p>
+        <div className="pay rv">
+          <span><CreditCard /> Debit card</span>
+          <span><Landmark /> Bank transfer</span>
+          <span><Smartphone /> USSD</span>
+          <span><Mail /> Email receipt</span>
+        </div>
+      </section>
+
+      <section className="sec" style={{ paddingTop: 10, maxWidth: 900, margin: "0 auto" }}>
+        <div className="kick rv"><MessageSquare /> Questions</div>
+        <h2 className="h2 rv">Good to know</h2>
+        <Faq items={faq} />
+      </section>
+
+      <div style={{ paddingTop: 40 }}>
+        <div className="final-card rv">
+          <div style={{ flex: 1 }}>
+            <h2 className="h2" style={{ fontSize: "clamp(28px,3.4vw,38px)", marginTop: 0 }}>Start free on 1 January.</h2>
+            <p style={{ opacity: 0.8, marginTop: 10 }}>Join the waitlist now. Go Pro whenever you&apos;re ready.</p>
+            <Link href={SIGNUP_HREF} className="btn w" style={{ marginTop: 20 }}>{cta}</Link>
+          </div>
+          <Countdown label={false} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="mouse-pop" src="/images/site/mouse.webp" alt="" />
+        </div>
+      </div>
+    </main>
   );
 }
