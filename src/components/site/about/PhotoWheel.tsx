@@ -8,7 +8,9 @@ export default function PhotoWheel({ photos }: { photos: { src: string; alt: str
   const wrap = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const items = photos.length ? photos : Array.from({ length: 8 }, (_, i) => ({ src: "", alt: `Photo ${i + 1}` }));
-  const loop = [...items, ...items];
+  // Repeat the photos until one pass is wide enough to fill the screen, then double it for a seamless loop.
+  const base = Array.from({ length: Math.max(items.length, Math.ceil(8 / items.length) * items.length) }, (_, i) => items[i % items.length]);
+  const loop = [...base, ...base];
 
   useEffect(() => {
     const w = wrap.current, t = track.current;

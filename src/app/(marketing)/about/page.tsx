@@ -38,7 +38,10 @@ function teamPhotos() {
       .readdirSync(dir)
       .filter((f) => /\.(jpe?g|png|webp|avif)$/i.test(f))
       .sort()
-      .map((f) => ({ src: `/images/team/${f}`, alt: f.replace(/\.[a-z]+$/i, "").replace(/[-_]+/g, " ") }));
+      .map((f) => {
+        const name = f.replace(/\.[a-z]+$/i, "").replace(/^\d+[-_ ]*/, "").replace(/[-_]+/g, " ").trim();
+        return { src: `/images/team/${f}`, alt: name ? `${name}, Legal Mouse team` : "Legal Mouse team member" };
+      });
   } catch {
     return [];
   }
