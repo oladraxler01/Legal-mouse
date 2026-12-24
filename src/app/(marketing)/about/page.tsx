@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,10 +10,11 @@ import Chaos from "@/components/site/about/Chaos";
 import PhotoWheel from "@/components/site/about/PhotoWheel";
 import { SIGNUP_HREF, WAITLIST_MODE } from "@/lib/waitlistMode";
 
-export const metadata: Metadata = {
-  title: "About · Legal Mouse",
-  description: "Legal Mouse is built by law students, for law students in Nigeria. Our mission: make excellent legal education reachable for every Nigerian law student.",
-};
+export const metadata: Metadata = pageMeta(
+  "About · Legal Mouse",
+  "Legal Mouse is built by law students, for law students in Nigeria. Our mission: make excellent legal education reachable for every Nigerian law student.",
+  "/about",
+);
 
 const VALUES = [
   { icon: Scale, t: "Nigerian law first", d: "Answers start from the 1999 Constitution, Nigerian statutes and decisions of our courts, not foreign textbooks." },

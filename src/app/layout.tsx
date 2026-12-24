@@ -5,6 +5,7 @@ import ThemeProvider from "@/components/ThemeProvider";
 import LaunchIntro from "@/components/pwa/LaunchIntro";
 import ServiceWorker from "@/components/pwa/ServiceWorker";
 import { SPLASH_SCREENS } from "@/lib/splashScreens";
+import { SITE } from "@/lib/seo";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -33,11 +34,18 @@ export const viewport: Viewport = {
   themeColor: "#6e00c1",
 };
 
+const DESCRIPTION =
+  "The study app for Nigerian law students: summary notes for every LL.B. course, Nigerian cases and statutes, an AI legal assistant, moot court practice and a final-year project supervisor.";
+
 export const metadata: Metadata = {
-  title: "Legal Mouse — All-in-One Legal Learning Platform",
-  description:
-    "Master the law with AI-powered study tools, curated case law analysis, and structured learning paths.",
+  metadataBase: new URL(SITE),
+  title: "Legal Mouse · The study app for Nigerian law students",
+  description: DESCRIPTION,
   applicationName: "Legal Mouse",
+  keywords: ["Nigerian law students", "LL.B. notes Nigeria", "Nigerian Law School", "moot court", "Nigerian case law", "law study app", "Bar Finals", "NALT citation"],
+  openGraph: { siteName: "Legal Mouse", type: "website", locale: "en_NG", title: "Legal Mouse · The study app for Nigerian law students", description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: "Legal Mouse · The study app for Nigerian law students", description: DESCRIPTION },
+  ...(process.env.GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } } : {}),
   appleWebApp: {
     capable: true,
     title: "Legal Mouse",

@@ -76,7 +76,7 @@ const HEARD = ["WhatsApp", "Instagram", "X (Twitter)", "TikTok", "A friend or cl
 const ease = [0.22, 1, 0.36, 1] as const;
 const field = "w-full rounded-xl border border-outline-variant/40 bg-white dark:bg-zinc-900 px-4 py-3 text-sm text-on-surface outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all";
 const shareText = "I just joined the Legal Mouse waitlist: the all-in-one platform for Nigerian law students (AI project supervision, live mock trials, moot court coaching). Join here:";
-const shareUrl = "https://legal-mouse.vercel.app/waitlist";
+const shareUrl = `${(process.env.NEXT_PUBLIC_SITE_URL || "https://legal-mouse.vercel.app").replace(/\/$/, "")}/waitlist`;
 
 const scrollToForm = () => document.getElementById("join")?.scrollIntoView({ behavior: "smooth", block: "center" });
 

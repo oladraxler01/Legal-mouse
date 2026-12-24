@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import { BookOpen, Check, ChevronDown, CircleCheck, CreditCard, Crown, FileText, Gavel, Landmark, Mail, MessageSquare, Phone, ShieldCheck, Smartphone, Users } from "lucide-react";
 import Countdown from "@/components/site/Countdown";
@@ -9,10 +10,11 @@ import { proLimits, proPlans } from "@/lib/pro";
 import { svPlans } from "@/lib/svBilling";
 import { SIGNUP_HREF, WAITLIST_MODE } from "@/lib/waitlistMode";
 
-export const metadata: Metadata = {
-  title: "Pricing · Legal Mouse",
-  description: "Legal Mouse is free to start. Pro gives unlimited AI questions, documents and Coach sessions. Paid in naira through Paystack, with no automatic charges.",
-};
+export const metadata: Metadata = pageMeta(
+  "Pricing · Legal Mouse",
+  `Legal Mouse is free to start. Pro is ₦${proPlans().monthly.priceNgn.toLocaleString("en-NG")} a month or ₦${proPlans().yearly.priceNgn.toLocaleString("en-NG")} a year for unlimited AI questions, documents and Coach sessions. Paid in naira through Paystack, no automatic charges.`,
+  "/pricing",
+);
 
 const ngn = (n: number) => `₦${n.toLocaleString("en-NG")}`;
 

@@ -25,7 +25,7 @@ function layout(preheader: string, body: string) {
   <tr><td style="padding:24px 36px 30px;border-top:1px solid #eee7f5">
     <p style="${font}margin:0 0 6px;color:#1f1b24;font-size:14px;font-weight:700">The Legal Mouse Team</p>
     <p style="${font}margin:0 0 14px;color:#6b6475;font-size:13px;line-height:1.5">Built for Nigerian law students, by people who've been there.</p>
-    <p style="${font}margin:0;color:#9a93a3;font-size:11px;line-height:1.5">You're receiving this because you joined the Legal Mouse waitlist at <a href="${SITE_URL}/waitlist" style="color:#9a93a3">legal-mouse.vercel.app</a>. If this wasn't you, you can ignore this email, or reply and we'll remove you.</p>
+    <p style="${font}margin:0;color:#9a93a3;font-size:11px;line-height:1.5">You're receiving this because you joined the Legal Mouse waitlist at <a href="${SITE_URL}/waitlist" style="color:#9a93a3">${SITE_URL.replace(/^https?:\/\//, "")}</a>. If this wasn't you, you can ignore this email, or reply and we'll remove you.</p>
   </td></tr>
 </table>
 <p style="${font}color:#9a93a3;font-size:11px;margin:16px 0 0">&copy; ${new Date().getFullYear()} Legal Mouse</p>

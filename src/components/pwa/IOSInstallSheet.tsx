@@ -49,7 +49,7 @@ export default function IOSInstallSheet({ open, onClose }: { open: boolean; onCl
                 </li>
               ))}
             </ol>
-            <p className="mt-4 text-xs text-on-surface-variant">These steps are for Safari, the iPhoneUsing Chrome on iPhone? Open legal-mouse.vercel.app in Safari first.apos;s built-in browser.</p>
+            <p className="mt-4 text-xs text-on-surface-variant">These steps are for Safari, the iPhone&apos;s built-in browser. Using Chrome on iPhone? Open this site in Safari first.</p>
             <button onClick={onClose} className="mt-4 w-full rounded-2xl bg-primary py-3.5 text-white font-bold">
               Got it
             </button>

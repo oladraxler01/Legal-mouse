@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import {
   ArrowRight, BookOpen, Building2, ChevronDown, CircleCheck, Gavel, GraduationCap, Landmark, Library, MessageSquare, Play, RefreshCw, Scale, Users,
@@ -7,12 +8,13 @@ import Countdown from "@/components/site/Countdown";
 import { Words, WordRotator } from "@/components/site/bits";
 import { CaseTabs, TypingAnswer } from "@/components/site/home/HomeBits";
 import { SIGNUP_HREF, WAITLIST_MODE } from "@/lib/waitlistMode";
+import { SITE } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Legal Mouse · The study app for Nigerian law students",
-  description:
-    "Summary notes for every course, Nigerian authorities, an AI legal assistant, a moot court with an AI judge and a project supervisor. Launching 1 January 2027.",
-};
+export const metadata: Metadata = pageMeta(
+  "Legal Mouse · The study app for Nigerian law students",
+  "Summary notes for every LL.B. course, Nigerian cases and statutes, an AI legal assistant, moot court practice and a project supervisor. Launching 1 January 2027.",
+  "/",
+);
 
 const CTA = WAITLIST_MODE ? "Join the Waitlist" : "Create your account";
 const UNIS = ["UNILAG", "University of Ibadan", "OAU Ile-Ife", "UNN Nsukka", "ABU Zaria", "UNIBEN", "LASU", "Nigerian Law School", "UNIPORT", "BUK Kano", "UNIZIK", "UNILORIN"];
@@ -31,9 +33,29 @@ const LEVELS = [
   ["Law School", "Civil & Criminal Litigation, Property, Corporate, Ethics"],
 ];
 
+// Tells search engines what Legal Mouse is (shown as structured data, not on the page).
+const JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Organization", "@id": `${SITE}/#org`, name: "Legal Mouse", url: SITE, logo: `${SITE}/brand/logo-mark.png` },
+    { "@type": "WebSite", "@id": `${SITE}/#site`, name: "Legal Mouse", url: SITE, inLanguage: "en-NG", publisher: { "@id": `${SITE}/#org` } },
+    {
+      "@type": "SoftwareApplication",
+      name: "Legal Mouse",
+      applicationCategory: "EducationalApplication",
+      operatingSystem: "Web, Android, iOS",
+      url: SITE,
+      description: "The study app for Nigerian law students: notes for every LL.B. course, Nigerian authorities, an AI legal assistant, moot court practice and a project supervisor.",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "NGN" },
+      audience: { "@type": "EducationalAudience", educationalRole: "student", geographicArea: "Nigeria" },
+    },
+  ],
+};
+
 export default function HomePage() {
   return (
     <main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }} />
       <section className="hero home-hero">
         <div className="hero-photo" style={{ backgroundImage: "url(/images/courtroom-hero.png)" }} />
         <div className="shade" />

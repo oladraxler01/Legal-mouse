@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Image from "next/image";
 import InstallActions from "./InstallActions";
 
-export const metadata: Metadata = {
-  title: "Get the Legal Mouse app",
-  description: "Install Legal Mouse on your phone. Free, no app store needed, opens full screen like any app.",
-};
+export const metadata: Metadata = pageMeta(
+  "Get the Legal Mouse app",
+  "Install Legal Mouse on your phone. Free, no app store needed, opens full screen like any app.",
+  "/install",
+);
 
 export default function InstallPage() {
   return (

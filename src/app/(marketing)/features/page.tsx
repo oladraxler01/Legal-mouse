@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import { ArrowRight, BookOpen, ChevronDown, CircleCheck, Crown, Gavel, GraduationCap, MessageSquare, Phone as PhoneIcon, Scale, Sparkles, Users } from "lucide-react";
 import Countdown from "@/components/site/Countdown";
@@ -8,10 +9,11 @@ import ToolScroller, { type Tool } from "@/components/site/features/ToolScroller
 import { proPlans } from "@/lib/pro";
 import { SIGNUP_HREF, WAITLIST_MODE } from "@/lib/waitlistMode";
 
-export const metadata: Metadata = {
-  title: "Features · Legal Mouse",
-  description: "Seven tools for Nigerian law students: AI Legal Assistant, Moot Court Coach, mock trials, Project Supervisor, notes and authorities, study groups and voice calls.",
-};
+export const metadata: Metadata = pageMeta(
+  "Features · Legal Mouse",
+  "Seven tools for Nigerian law students: AI Legal Assistant, Moot Court Coach, mock trials, Project Supervisor with NALT checks, notes and authorities, study groups and voice calls.",
+  "/features",
+);
 
 const CTA = WAITLIST_MODE ? "Join the waitlist" : "Get started";
 

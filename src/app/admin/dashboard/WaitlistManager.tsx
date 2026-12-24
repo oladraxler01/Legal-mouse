@@ -140,7 +140,7 @@ export default function WaitlistManager() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="font-headline text-2xl font-bold text-on-surface mb-1">Waitlist</h2>
-          <p className="text-sm text-on-surface-variant">Everyone who signed up at legal-mouse.vercel.app/waitlist.</p>
+          <p className="text-sm text-on-surface-variant">Everyone who signed up on the waitlist page.</p>
         </div>
         <button onClick={download} disabled={!visible.length} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-sm font-bold disabled:opacity-50">
           <Download className="w-4 h-4" /> Download CSV ({visible.length})
