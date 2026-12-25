@@ -301,9 +301,9 @@ export default function CasesAuthorityPage() {
               <iframe 
                 width="100%" 
                 height="100%" 
-                src={`https://www.youtube.com/embed/${selectedVideo.youtube_id}?autoplay=1&rel=0`} 
+                src={`https://www.youtube.com/embed/${selectedVideo.youtube_id}?rel=0&playsinline=1`} 
                 frameBorder="0" 
-                allow="autoplay; encrypted-media" 
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen" 
                 allowFullScreen
                 className="w-full h-full"
               ></iframe>
