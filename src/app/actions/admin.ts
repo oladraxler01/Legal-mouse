@@ -1,6 +1,7 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { timingSafeEqual } from "node:crypto";
 import { redirect } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { NOTE_FOLDERS, folderTag, isNoteTag } from "@/lib/noteFolders";
@@ -34,8 +35,27 @@ function getAdminSupabase() {
 // 1. Admin Authentication Actions
 // -------------------------------------------------------------
 
+// Slows down passphrase guessing: 5 wrong tries per address locks it for 15 minutes
+// (per server instance), and every wrong try waits before answering.
+const adminFails = new Map<string, { n: number; until: number }>();
+const ADMIN_MAX_FAILS = 5;
+const ADMIN_LOCK_MS = 15 * 60 * 1000;
+
+function samePassphrase(a: string, b: string): boolean {
+  const x = Buffer.from(a), y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
 export async function loginAdminAction(formData: FormData): Promise<{ success: boolean; error?: string }> {
   try {
+    const h = await headers();
+    const ip = (h.get("x-forwarded-for") || "").split(",")[0].trim() || h.get("x-real-ip") || "unknown";
+    const now = Date.now();
+    const rec = adminFails.get(ip);
+    if (rec && rec.n >= ADMIN_MAX_FAILS && rec.until > now) {
+      return { success: false, error: "Too many wrong attempts. Try again in 15 minutes." };
+    }
+
     const password = (formData.get("password") as string)?.trim();
     const masterPassphrase = process.env.ADMIN_MASTER_PASSPHRASE;
 
@@ -47,9 +67,14 @@ export async function loginAdminAction(formData: FormData): Promise<{ success: b
       return { success: false, error: "Please enter the admin master passphrase." };
     }
 
-    if (password !== masterPassphrase) {
+    if (!samePassphrase(password, masterPassphrase)) {
+      const cur = rec && rec.until > now ? rec : { n: 0, until: now + ADMIN_LOCK_MS };
+      adminFails.set(ip, { n: cur.n + 1, until: cur.until });
+      console.warn("Admin login failed", { ip, attempts: cur.n + 1 });
+      await new Promise((r) => setTimeout(r, 1500));
       return { success: false, error: "Incorrect passphrase. Access denied." };
     }
+    adminFails.delete(ip);
 
     // Set a signed, expiring HTTP-only session cookie
     const cookieStore = await cookies();
