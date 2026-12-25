@@ -26,10 +26,15 @@ export async function GET(request: NextRequest) {
   });
 
   let error: { message: string } | null = null;
+  let accessToken: string | undefined;
   if (tokenHash && type) {
-    ({ error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type }));
+    let data;
+    ({ data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type }));
+    accessToken = data?.session?.access_token;
   } else if (code) {
-    ({ error } = await supabase.auth.exchangeCodeForSession(code));
+    let data;
+    ({ data, error } = await supabase.auth.exchangeCodeForSession(code));
+    accessToken = data?.session?.access_token;
   } else {
     error = { message: "missing token" };
   }
@@ -40,7 +45,19 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(`${target}?link=expired`, request.url));
   }
 
-  const destination = new URL(next, request.url);
+  // A password-reset link always opens "Set a new password", even if the link lost its ?next=.
+  const destination = new URL(isRecoverySession(accessToken) ? "/reset-password" : next, request.url);
   if (type === "signup" || type === "email") destination.searchParams.set("verified", "1");
   return NextResponse.redirect(destination);
+}
+
+/** True when the session came from a password-reset link (Supabase marks it in the token's "amr" claim). */
+function isRecoverySession(token?: string): boolean {
+  if (!token) return false;
+  try {
+    const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+    return Array.isArray(payload.amr) && payload.amr.some((a: { method?: string }) => a?.method === "recovery");
+  } catch {
+    return false;
+  }
 }

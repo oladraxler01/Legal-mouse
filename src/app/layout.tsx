@@ -4,6 +4,7 @@ import { Manrope, Inter, Crimson_Pro } from "next/font/google";
 import ThemeProvider from "@/components/ThemeProvider";
 import LaunchIntro from "@/components/pwa/LaunchIntro";
 import ServiceWorker from "@/components/pwa/ServiceWorker";
+import AuthLinkCatcher from "@/components/AuthLinkCatcher";
 import { SPLASH_SCREENS } from "@/lib/splashScreens";
 import { OG_IMAGE, SITE } from "@/lib/seo";
 import "./globals.css";
@@ -85,6 +86,7 @@ export default function RootLayout({
         <ThemeProvider>{children}</ThemeProvider>
         <LaunchIntro />
         <ServiceWorker />
+        <AuthLinkCatcher />
       </body>
     </html>
   );
