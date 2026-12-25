@@ -10,6 +10,8 @@ const TITLES: Record<LimitDetail["feature"], (n: number) => string> = {
   documents: (n) => `You've used today's ${n} free documents`,
   coach: (n) => `You've used this week's ${n} free Coach sessions`,
   voice: (n) => `You've used today's ${Math.round(n / 60)} minutes of calls`,
+  downloads: (n) => `You've used this week's ${n} free downloads`,
+  reads: (n) => `You've opened ${n} different documents today`,
 };
 
 /** The "limit reached" sheet. Opened from anywhere with showLimit(). */
@@ -24,7 +26,7 @@ export default function LimitSheet() {
   }, []);
   if (!d) return null;
 
-  const weekly = d.feature === "coach";
+  const weekly = d.feature === "coach" || d.feature === "downloads";
   const limit = d.limit ?? status?.usage[d.feature]?.limit ?? 0;
   const from = status ? formatNgn(Math.min(status.plans.monthly.priceNgn, status.plans.yearly.priceNgn)) : "";
   const close = () => setD(null);

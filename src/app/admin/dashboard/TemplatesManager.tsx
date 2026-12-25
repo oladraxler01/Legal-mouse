@@ -1,5 +1,7 @@
 "use client";
 
+import AdminFileLink from "./AdminFileLink";
+
 import { useEffect, useState } from "react";
 import { ExternalLink, Loader2, Save, Search, Trash2 } from "lucide-react";
 import { TEMPLATE_FOLDERS } from "@/lib/templateFolders";
@@ -129,9 +131,9 @@ export default function TemplatesManager() {
                 {busy === row.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} Save
               </button>
               {row.file_url && (
-                <a href={row.file_url} target="_blank" rel="noopener noreferrer" title="Open file" className="p-2 rounded-lg text-on-surface-variant hover:text-primary">
+                <AdminFileLink url={row.file_url} title="Open file" className="p-2 rounded-lg text-on-surface-variant hover:text-primary">
                   <ExternalLink className="w-4 h-4" />
-                </a>
+                </AdminFileLink>
               )}
               <button type="button" onClick={() => remove(row)} title="Delete" className="p-2 rounded-lg text-red-600 hover:bg-red-500/10">
                 <Trash2 className="w-4 h-4" />

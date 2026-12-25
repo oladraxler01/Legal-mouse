@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 /* Browser side of Legal Mouse Pro: status, usage and the "limit reached" sheet. */
 
-export type ProFeature = "assistant" | "documents" | "coach" | "voice";
+export type ProFeature = "assistant" | "documents" | "coach" | "voice" | "downloads" | "reads";
 export type Usage = Record<ProFeature, { used: number; limit: number | null; period: "day" | "week" }>;
 export type ProStatus = {
   plans: { monthly: { priceNgn: number }; yearly: { priceNgn: number } };

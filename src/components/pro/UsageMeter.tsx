@@ -8,6 +8,8 @@ const NOUN: Record<ProFeature, [string, string]> = {
   documents: ["free document", "free documents"],
   coach: ["free Coach session", "free Coach sessions"],
   voice: ["free call minute", "free call minutes"],
+  downloads: ["free download", "free downloads"],
+  reads: ["document", "documents"],
 };
 
 /** "3 free questions left today · Go Pro". Shows only for free users when 5 or fewer are left. */

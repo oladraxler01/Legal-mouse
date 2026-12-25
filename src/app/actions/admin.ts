@@ -888,3 +888,16 @@ export async function pushSetupStatusAction(): Promise<{ ok: boolean; publicKey:
     phones,
   };
 }
+
+// -------------------------------------------------------------
+// Library files are private: admins open them with a short-lived link.
+// -------------------------------------------------------------
+export async function adminFileLinkAction(url: string): Promise<{ url?: string; error?: string }> {
+  if (!(await isAdmin())) return { error: "Not signed in as admin." };
+  const { parseStorageUrl } = await import("@/lib/storageFiles");
+  const file = parseStorageUrl(url);
+  if (!file) return { url };
+  const { data, error } = await getAdminSupabase().storage.from(file.bucket).createSignedUrl(file.path, 900);
+  if (error || !data?.signedUrl) return { error: error?.message || "Couldn't open the file." };
+  return { url: data.signedUrl };
+}

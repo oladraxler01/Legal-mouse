@@ -5,6 +5,8 @@ import { X, ExternalLink, Scale, Book, FileText, Download } from "lucide-react";
 import { motion } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { recordActivity, type ActivityKind } from "@/lib/activity";
+import UsageMeter from "@/components/pro/UsageMeter";
+import { downloadLibraryFile, openLibraryFileInNewTab, useLibraryFileUrl } from "@/lib/libraryFiles";
 
 interface DocumentViewerModalProps {
   isOpen: boolean;
@@ -24,6 +26,9 @@ export default function DocumentViewerModal({
   resourceType = "default",
   activity,
 }: DocumentViewerModalProps) {
+  // Library files are private: get a short-lived link (counts toward the daily fair-use cap).
+  const signed = useLibraryFileUrl(fileUrl, isOpen, onClose);
+
   // Record what was opened, for "Continue learning", streaks and profile stats.
   const pathname = usePathname();
   useEffect(() => {
@@ -81,9 +86,12 @@ export default function DocumentViewerModal({
     fileUrl.endsWith(".xlsx") || 
     fileUrl.endsWith(".pptx");
 
-  const embedUrl = isOfficeDoc
-    ? `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(fileUrl)}`
-    : `${fileUrl}#toolbar=1`;
+  // The browser's own save button is hidden; downloads go through "Download" (weekly allowance).
+  const embedUrl = !signed.url
+    ? null
+    : isOfficeDoc
+    ? `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(signed.url)}`
+    : `${signed.url}#toolbar=0`;
 
   return (
     <div className="fixed inset-0 z-[10002] flex items-center justify-center md:p-8">
@@ -116,15 +124,13 @@ export default function DocumentViewerModal({
 
           <div className="flex items-center gap-2 flex-shrink-0">
             {/* Open Full Page Button */}
-            <a
-              href={fileUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-10 h-10 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant transition-colors"
+            <button
+              onClick={() => openLibraryFileInNewTab(fileUrl)}
+              className="w-10 h-10 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant transition-colors cursor-pointer"
               title="Open Full Page"
             >
               <ExternalLink className="h-5 w-5" />
-            </a>
+            </button>
             {/* Close Button */}
             <button
               onClick={onClose}
@@ -138,36 +144,33 @@ export default function DocumentViewerModal({
 
         {/* Content Viewer Body */}
         <div className="flex-1 min-h-0 bg-white relative overflow-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
-          <iframe
-            src={embedUrl}
-            className="w-full h-full border-none"
-            title={title}
-            allowFullScreen
-          />
+          {embedUrl ? (
+            <iframe src={embedUrl} className="w-full h-full border-none" title={title} allowFullScreen />
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center text-sm text-on-surface-variant">Opening…</div>
+          )}
         </div>
 
         {/* Bottom Utility Anchor */}
         <div className="px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:p-4 bg-surface-container-low border-t border-outline-variant/10 flex justify-between items-center gap-3 text-xs font-label">
           <span className="hidden md:inline text-on-surface-variant">Source: Legal Mouse Authorities Hub</span>
           {/* On phones, documents read best full screen in the browser's own viewer */}
-          <a
-            href={fileUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="md:hidden flex-1 text-center bg-primary text-on-primary font-bold rounded-xl py-3 text-sm"
+          <button
+            onClick={() => openLibraryFileInNewTab(fileUrl)}
+            className="md:hidden flex-1 text-center bg-primary text-on-primary font-bold rounded-xl py-3 text-sm cursor-pointer"
           >
             Open full screen
-          </a>
-          <a
-            href={fileUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            download
-            className="text-primary hover:underline font-bold flex items-center gap-1.5"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Download Original
-          </a>
+          </button>
+          <div className="flex flex-col items-end gap-0.5">
+            <button
+              onClick={() => downloadLibraryFile(fileUrl)}
+              className="text-primary hover:underline font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download
+            </button>
+            <UsageMeter feature="downloads" className="!text-right" />
+          </div>
         </div>
       </motion.div>
     </div>

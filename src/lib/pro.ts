@@ -4,7 +4,7 @@ import { getAdminSupabase } from "@/lib/supabaseAdmin";
 /* Legal Mouse Pro: plans, free allowances and the server-side limit check. Server only. */
 
 export type ProPlanId = "monthly" | "yearly";
-export type ProFeature = "assistant" | "documents" | "coach" | "voice";
+export type ProFeature = "assistant" | "documents" | "coach" | "voice" | "downloads" | "reads";
 
 const num = (v: string | undefined, d: number) => {
   const n = Number(v);
@@ -27,6 +27,10 @@ export function proLimits() {
     coach: { free: num(process.env.FREE_COACH_PER_WEEK, 3), pro: null as number | null, period: "week" as const },
     // Seconds of voice calls.
     voice: { free: num(process.env.FREE_VOICE_MINUTES_PER_DAY, 10) * 60, pro: num(process.env.PRO_VOICE_MINUTES_PER_DAY, 60) * 60 as number | null, period: "day" as const },
+    // Note and resource downloads: each different file counts once a week.
+    downloads: { free: num(process.env.FREE_DOWNLOADS_PER_WEEK, 5), pro: null as number | null, period: "week" as const },
+    // Opening files in the app: a fair-use cap so nobody can copy the whole library in a day.
+    reads: { free: num(process.env.FREE_READS_PER_DAY, 30), pro: num(process.env.PRO_READS_PER_DAY, 150) as number | null, period: "day" as const },
   } satisfies Record<ProFeature, { free: number; pro: number | null; period: "day" | "week" }>;
 }
 
@@ -38,6 +42,8 @@ export const LIMIT_MESSAGES: Record<ProFeature, (limit: number) => string> = {
   documents: (n) => `You've used today's ${n} free documents`,
   coach: (n) => `You've used this week's ${n} free Coach sessions`,
   voice: (n) => `You've used today's ${Math.round(n / 60)} minutes of voice calls`,
+  downloads: (n) => `You've used this week's ${n} free downloads`,
+  reads: (n) => `You've opened ${n} different documents today`,
 };
 
 export type QuotaResult = { ok: boolean; pro: boolean; used?: number; limit?: number | null };

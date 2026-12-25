@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Search, Scale, ExternalLink, PlaySquare, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { createClient } from "@/lib/supabase";
+import { downloadLibraryFile, useLibraryFileUrl } from "@/lib/libraryFiles";
 
 interface CaseAuthority {
   id: string;
@@ -23,6 +24,8 @@ export default function CasesAuthorityPage() {
   
   // Modal states
   const [selectedCase, setSelectedCase] = useState<CaseAuthority | null>(null);
+  // Case files are private: a short-lived link while the viewer is open.
+  const caseFile = useLibraryFileUrl(selectedCase?.file_url, !!selectedCase, () => setSelectedCase(null));
   const [selectedVideo, setSelectedVideo] = useState<CaseAuthority | null>(null);
 
   // Opened from a link such as /authorities/cases?q=Donoghue (e.g. "Cases covered" in Video Vault).
@@ -247,22 +250,24 @@ export default function CasesAuthorityPage() {
               </div>
               <div className="flex-1 bg-white relative">
                 {/* Use Google Docs viewer for cross-format compatibility (PDF, DOCX, etc.) */}
-                <iframe
-                  src={`https://docs.google.com/gview?url=${encodeURIComponent(selectedCase.file_url)}&embedded=true`}
-                  className="w-full h-full border-none"
-                  title={selectedCase.title}
-                />
+                {caseFile.url ? (
+                  <iframe
+                    src={`https://docs.google.com/gview?url=${encodeURIComponent(caseFile.url)}&embedded=true`}
+                    className="w-full h-full border-none"
+                    title={selectedCase.title}
+                  />
+                ) : (
+                  <div className="absolute inset-0 flex items-center justify-center text-sm text-on-surface-variant">Opening…</div>
+                )}
               </div>
               <div className="p-4 bg-surface-container-high flex justify-between items-center text-xs font-label">
                 <span className="text-on-surface-variant">Source: Legal Mouse Authorities Hub</span>
-                <a 
-                  href={selectedCase.file_url} 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  className="text-primary hover:underline font-bold flex items-center gap-1"
+                <button
+                  onClick={() => downloadLibraryFile(selectedCase.file_url)}
+                  className="text-primary hover:underline font-bold flex items-center gap-1 cursor-pointer"
                 >
-                  <ExternalLink className="h-3 w-3" /> Download Original
-                </a>
+                  <ExternalLink className="h-3 w-3" /> Download
+                </button>
               </div>
             </motion.div>
           </div>

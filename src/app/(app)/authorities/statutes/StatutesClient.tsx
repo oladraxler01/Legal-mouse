@@ -6,6 +6,7 @@ import { ArrowLeft, Search, FileText, ExternalLink, Download } from "lucide-reac
 import { AnimatePresence } from "framer-motion";
 import { createClient } from "@/lib/supabase";
 import DocumentViewerModal from "@/components/modals/DocumentViewerModal";
+import { downloadLibraryFile } from "@/lib/libraryFiles";
 
 export interface Statute {
   id: string;
@@ -182,18 +183,15 @@ export default function StatutesClient({ initialStatutes = [] }: StatutesClientP
                           </div>
                         </div>
                         <div className="flex items-center gap-3 self-end sm:self-center">
-                          {/* file_url column mapped for download href attribute */}
-                          <a
-                            href={statute.file_url}
-                            download
-                            target="_blank"
-                            rel="noopener noreferrer"
+                          {/* Downloads count toward the weekly allowance */}
+                          <button
+                            onClick={() => downloadLibraryFile(statute.file_url)}
                             className="flex items-center gap-2 text-primary font-label font-bold text-sm bg-primary/10 hover:bg-primary/20 px-4 py-2 rounded-lg transition-colors cursor-pointer"
                             title={`Download ${statute.title}`}
                           >
                             <Download className="h-4 w-4" />
                             Download
-                          </a>
+                          </button>
                           {/* In-app document viewer modal preview */}
                           <button
                             onClick={() => setActiveDocument({ title: statute.title, url: statute.file_url })}

@@ -1,3 +1,5 @@
+import { getAdminSupabase } from "@/lib/supabaseAdmin";
+import { parseStorageUrl } from "@/lib/storageFiles";
 // Reads a document for the Assistant: a PDF, Word or text file, a photo of a page,
 // or one of the Summary Notes. Returns its text with [Page N] markers so answers can cite pages.
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
@@ -101,18 +103,16 @@ async function readNote(id: string): Promise<Omit<Result, "truncated"> | { error
   const { data } = await supabase.from("notes").select("title, summary, core_content, file_url").eq("id", id).maybeSingle();
   if (!data) return { error: "That note wasn't found.", status: 404 };
   const name = data.title || "Summary note";
-  if (data.file_url) {
+  // The file is private: read it straight from our storage with the server key.
+  const file = parseStorageUrl(data.file_url);
+  if (file) {
     try {
-      const url = new URL(data.file_url);
-      const ours = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "http://invalid").host;
-      if (url.host === ours) {
-        const res = await fetch(url);
-        if (res.ok) {
-          const buf = Buffer.from(await res.arrayBuffer());
-          if (buf.length <= MAX_BYTES && (url.pathname.toLowerCase().endsWith(".pdf") || res.headers.get("content-type")?.includes("pdf"))) {
-            const pdf = await readPdf(buf);
-            if (pdf.text.trim()) return { name, ...pdf };
-          }
+      const { data: blob } = await getAdminSupabase().storage.from(file.bucket).download(file.path);
+      if (blob) {
+        const buf = Buffer.from(await blob.arrayBuffer());
+        if (buf.length <= MAX_BYTES && (file.path.toLowerCase().endsWith(".pdf") || blob.type.includes("pdf"))) {
+          const pdf = await readPdf(buf);
+          if (pdf.text.trim()) return { name, ...pdf };
         }
       }
     } catch (err) {

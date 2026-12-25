@@ -1,5 +1,7 @@
 "use client";
 
+import AdminFileLink from "./AdminFileLink";
+
 import { useEffect, useState } from "react";
 import { Check, ExternalLink, Loader2, X } from "lucide-react";
 import { NOTE_FOLDERS } from "@/lib/noteFolders";
@@ -65,9 +67,9 @@ export default function ContributionsReview() {
               <p className="text-xs text-on-surface-variant">
                 From <b>{item.author_name}</b> · {new Date(item.created_at).toLocaleString()}
               </p>
-              <a href={item.file_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-bold text-primary mt-1">
+              <AdminFileLink url={item.file_url} className="inline-flex items-center gap-1.5 text-sm font-bold text-primary mt-1">
                 Open file <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              </AdminFileLink>
             </div>
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
