@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Bell, Check, MessageSquare, UserPlus, Users } from "lucide-react";
+import { Bell, Check, MessageSquare, Trophy, UserPlus, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import { timeAgo } from "@/lib/community";
 
@@ -20,6 +20,7 @@ interface Notification {
 const ICONS: Record<string, { Icon: typeof Bell; className: string }> = {
   answer: { Icon: MessageSquare, className: "bg-primary/15 text-primary" },
   reply: { Icon: MessageSquare, className: "bg-primary/15 text-primary" },
+  race: { Icon: Trophy, className: "bg-amber-500/15 text-amber-600" },
   accepted: { Icon: Check, className: "bg-green-500/15 text-green-500" },
   join_request: { Icon: UserPlus, className: "bg-primary/15 text-primary" },
   join_accepted: { Icon: Users, className: "bg-green-500/15 text-green-500" },

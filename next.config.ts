@@ -15,6 +15,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Files the Campus Race flyer reads at request time.
+  outputFileTracingIncludes: {
+    "/api/race/flyer": ["./assets/**/*", "./public/icons/icon-192-v2.png"],
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

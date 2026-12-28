@@ -12,6 +12,7 @@ import {
   Upload,
   GraduationCap,
   HardDrive,
+  Trophy,
   type LucideIcon,
 } from "lucide-react";
 
@@ -37,6 +38,7 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/groups", label: "Study Groups", shortLabel: "Groups", icon: UsersRound, section: "more" },
   { href: "/templates", label: "Templates", icon: FileText },
   { href: "/downloads", label: "My Downloads", shortLabel: "Downloads", icon: HardDrive, section: "more" },
+  { href: "/race", label: "Campus Race", shortLabel: "Race", icon: Trophy, section: "more" },
   { href: "/insights", label: "Legal Insights", shortLabel: "Insights", icon: Lightbulb, section: "more" },
   { href: "/contribute", label: "Contribute", icon: Upload, section: "more" },
   { href: "/profile", label: "Profile", icon: UserCircle, section: "account" },

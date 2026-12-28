@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { currentRefCode } from "@/lib/refCode";
 import { User, Mail, Lock, ArrowRight, Library, Eye, EyeOff } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import { useEffect, useState } from "react";
@@ -48,6 +49,7 @@ export default function RegisterPage() {
       options: {
         data: {
           full_name: fullName,
+          ...(currentRefCode() ? { ref_code: currentRefCode() } : {}),
         },
         // The verification email brings them back here, signed in.
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,

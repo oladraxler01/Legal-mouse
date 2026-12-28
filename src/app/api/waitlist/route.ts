@@ -56,7 +56,7 @@ export async function POST(req: Request) {
   const found = await findExisting(admin, email);
   if (found) return Response.json({ ok: true, already: true, ...found });
 
-  const { error } = await admin.from("waitlist").insert({
+  const row: Record<string, unknown> = {
     full_name,
     email,
     phone: clean(b.phone, 30) || null,
@@ -66,8 +66,15 @@ export async function POST(req: Request) {
     interests,
     heard_from: clean(b.heard_from, 80) || null,
     note: clean(b.note, 1000) || null,
-    source: clean(b.source, 80) || "waitlist page",
-  });
+    source: clean(b.source, 80) || (clean(b.ref_code, 30) ? "ambassador link" : "waitlist page"),
+    ...(/^[A-Z0-9]{2,16}-[A-Z0-9]{2,10}$/i.test(clean(b.ref_code, 30)) ? { ref_code: clean(b.ref_code, 30).toUpperCase() } : {}),
+  };
+  let { error } = await admin.from("waitlist").insert(row);
+  // Before the Campus Race database update, the ref_code column doesn't exist: save without it.
+  if (error && "ref_code" in row && /ref_code/.test(error.message)) {
+    delete row.ref_code;
+    ({ error } = await admin.from("waitlist").insert(row));
+  }
   if (error) {
     if (error.code === "23505") return Response.json({ ok: true, already: true, status: "waiting", position: null });
     console.error("Waitlist insert failed:", error);

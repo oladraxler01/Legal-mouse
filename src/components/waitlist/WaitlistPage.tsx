@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { currentRefCode } from "@/lib/refCode";
 import {
   AnimatePresence,
   MotionConfig,
@@ -121,7 +122,7 @@ function JoinCard() {
       return go(1); // a failed check never blocks joining
     }
     setBusy(true);
-    const res = await fetch("/api/waitlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, interests }) });
+    const res = await fetch("/api/waitlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, interests, ref_code: currentRefCode() }) });
     const body = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setErr(body.error || "Something went wrong. Please try again.");

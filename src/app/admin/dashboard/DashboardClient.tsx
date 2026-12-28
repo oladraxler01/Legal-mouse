@@ -15,6 +15,7 @@ import {
   FileUp, 
   LogOut, 
   CalendarClock,
+  Trophy,
   Sparkles,
   ExternalLink,
   X,
@@ -40,6 +41,7 @@ import PushSetup from "./PushSetup";
 import AmbassadorManager from "./AmbassadorManager";
 import ProManager from "./ProManager";
 import SessionsManager from "./SessionsManager";
+import CampusRaceManager from "./CampusRaceManager";
 import { 
   universalUploadAction, 
   postAnnouncementAction, 
@@ -60,7 +62,7 @@ interface DashboardClientProps {
 }
 
 export default function DashboardClient({ initialAnnouncements = [] }: DashboardClientProps) {
-  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "supervisors" | "content" | "waitlist" | "push" | "ambassadors" | "pro" | "sessions">("uploader");
+  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "supervisors" | "content" | "waitlist" | "push" | "ambassadors" | "pro" | "sessions" | "race">("uploader");
 
   // -------------------------------------------------------------
   // Universal Uploader State
@@ -336,6 +338,17 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
           <CalendarClock className="w-4 h-4" />
           Sessions
         </button>
+        <button
+          onClick={() => setActiveTab("race")}
+          className={`flex items-center gap-2.5 px-6 py-3 rounded-2xl font-label text-sm font-bold transition-all cursor-pointer ${
+            activeTab === "race"
+              ? "bg-primary text-on-primary shadow-lg shadow-primary/25"
+              : "bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+          }`}
+        >
+          <Trophy className="w-4 h-4" />
+          Campus Race
+        </button>
       </div>
 
       {activeTab === "supervisors" && <SupervisorsReview />}
@@ -345,6 +358,7 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
       {activeTab === "ambassadors" && <AmbassadorManager />}
       {activeTab === "pro" && <ProManager />}
       {activeTab === "sessions" && <SessionsManager />}
+      {activeTab === "race" && <CampusRaceManager />}
 
       {activeTab === "templates" && <TemplatesManager />}
 
