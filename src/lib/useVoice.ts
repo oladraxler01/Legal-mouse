@@ -36,6 +36,11 @@ function fetchSpeech(text: string, role: VoiceRole): Promise<Blob | null> {
   return request;
 }
 
+/** Starts loading speech early so it plays without a wait. */
+export function prefetchSpeech(text: string, role: VoiceRole = "mouse") {
+  void fetchSpeech(text, role);
+}
+
 /**
  * Splits text into chunks for speech. Replies are normally sent whole, in one request, so the
  * voice stays the same from start to finish; only very long text is split, at sentence ends.

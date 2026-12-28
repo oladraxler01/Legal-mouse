@@ -7,24 +7,14 @@ import { ArrowLeft, ArrowRight, BookOpen, Check, CircleHelp, RotateCcw, Volume2,
 import { HOME_TOUR, PAGE_TOURS, TOUR_EVENT, findTarget, markTourSeen, setVoicePref, tourSeen, voicePref, type Tour } from "@/lib/tours";
 import { useMyCourses } from "@/lib/coursesClient";
 import { createClient } from "@/lib/supabase";
+import { prefetchSpeech, useVoice } from "@/lib/useVoice";
 
 const ALL = [HOME_TOUR, ...PAGE_TOURS];
 const tourFor = (path: string) => ALL.find((t) => t.path(path));
 const setMore = (open: boolean) => window.dispatchEvent(new CustomEvent("lm-more-menu", { detail: open }));
 const isPhone = () => window.matchMedia("(max-width: 767px)").matches;
 
-function speak(text: string) {
-  const s = window.speechSynthesis;
-  if (!s) return;
-  s.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  const voices = s.getVoices();
-  const v = voices.find((x) => x.lang === "en-NG") || voices.find((x) => x.lang === "en-GB") || voices.find((x) => x.lang.startsWith("en"));
-  if (v) u.voice = v;
-  u.rate = 1;
-  s.speak(u);
-}
-const hush = () => window.speechSynthesis?.cancel();
+const say = (t: { title: string; text: string }) => `${t.title}. ${t.text}`;
 
 type Rect = { x: number; y: number; w: number; h: number };
 
@@ -32,6 +22,8 @@ type Rect = { x: number; y: number; w: number; h: number };
 export default function TourHost() {
   const pathname = usePathname();
   const router = useRouter();
+  const { speak: voiceSpeak, stop: hush } = useVoice();
+  const speak = useCallback((text: string) => void voiceSpeak(text, "mouse"), [voiceSpeak]);
   const courses = useMyCourses();
   const [tour, setTour] = useState<Tour | null>(null);
   const [index, setIndex] = useState(0);
@@ -57,7 +49,7 @@ export default function TourHost() {
     setTour(null);
     setRect(null);
     if (t?.id === "home" && finished) setWelcome("done");
-  }, []);
+  }, [hush]);
 
   const begin = useCallback((t: Tour) => {
     setVoice(!!voicePref());
@@ -139,13 +131,17 @@ export default function TourHost() {
         setRect({ x: r.left, y: r.top, w: r.width, h: r.height });
       };
       measure();
-      if (voice) speak(`${step.title}. ${step.text}`);
+      if (voice) {
+        speak(say(step));
+        const next = tour.steps[index + 1];
+        if (next) prefetchSpeech(say(next));
+      }
     }, wantMore || step.more ? 420 : 150);
     return () => {
       alive = false;
       clearTimeout(t);
     };
-  }, [tour, index, voice, close]);
+  }, [tour, index, voice, close, speak]);
 
   // Keep the ring on its target while the page moves.
   useEffect(() => {
@@ -177,7 +173,7 @@ export default function TourHost() {
     setVoice(v);
     setVoicePref(v);
     if (!v) hush();
-    else if (tour?.steps[index]) speak(`${tour.steps[index].title}. ${tour.steps[index].text}`);
+    else if (tour?.steps[index]) speak(say(tour.steps[index]));
   };
 
   /* ── Welcome and finish cards (main tour) ── */
@@ -208,7 +204,10 @@ export default function TourHost() {
               ].map((o) => (
                 <button
                   key={o.label}
-                  onClick={() => setVoice(o.v)}
+                  onClick={() => {
+                    setVoice(o.v);
+                    if (o.v) prefetchSpeech(say(HOME_TOUR.steps[0]));
+                  }}
                   aria-pressed={voice === o.v}
                   className={`rounded-2xl border-[1.5px] px-2 py-3 flex flex-col items-center gap-1 cursor-pointer ${voice === o.v ? "border-primary bg-primary/5 text-primary" : "border-outline-variant/40 text-on-surface"}`}
                 >
