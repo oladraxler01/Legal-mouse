@@ -4,8 +4,8 @@ import { ProfileName } from "@/components/community/ProfileSheet";
 import { useState, useEffect } from "react";
 import { 
   Search, 
-  MessageSquare, 
-  ArrowUp, 
+  MessageCircle, 
+  Heart, 
   CheckCircle, 
   Plus,
   ChevronRight
@@ -14,6 +14,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase";
 import { loadAuthors, timeAgo } from "@/lib/community";
 import NotificationBell from "@/components/notifications/NotificationBell";
+import { useLikes } from "@/lib/communityLikes";
 
 interface Topic {
   id: string;
@@ -139,6 +140,7 @@ export default function CommunityPage() {
       q.topic.name.toLowerCase().includes(activeFilter.toLowerCase());
     return matchesSearch && matchesCategory;
   });
+  const likes = useLikes("question", questions.map((q) => q.id));
 
   return (
     <div className="min-h-screen bg-surface text-on-surface p-6 md:p-12 pb-32 transition-colors duration-300">
@@ -203,72 +205,55 @@ export default function CommunityPage() {
       )}
 
       {/* Questions List */}
-      <div className="space-y-4">
-        {filteredQuestions.map((q) => (
-          <Link 
-            key={q.id}
-            href={`/community/${q.id}`}
-            className="flex gap-6 bg-surface-container-lowest border border-outline-variant/10 rounded-2xl p-6 md:p-8 hover:bg-surface-container-low hover:border-primary/30 transition-all group shadow-sm"
-          >
-            {/* Voting Column */}
-            <div className="flex flex-col items-center gap-1 min-w-[40px]">
-              <ArrowUp className="h-6 w-6 text-on-surface-variant/20 group-hover:text-primary transition-colors" />
-              <span className="font-headline font-bold text-lg text-primary">{q.upvotes}</span>
-            </div>
+      <div className="space-y-3">
+        {filteredQuestions.map((q) => {
+          const liked = likes.isLiked("question", q.id);
+          const n = likes.count("question", q.id, q.upvotes);
+          return (
+            <Link
+              key={q.id}
+              href={`/community/${q.id}`}
+              className="block bg-surface-container-lowest border border-outline-variant/15 rounded-2xl p-4 md:p-6 hover:border-primary/30 transition-all group shadow-sm"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="font-headline text-[17px] md:text-xl font-extrabold leading-snug text-on-surface group-hover:text-primary transition-colors">{q.title}</h3>
+                <ChevronRight className="h-5 w-5 shrink-0 mt-0.5 text-on-surface-variant/40" />
+              </div>
 
-            {/* Main Content Column */}
-            <div className="flex-1 flex flex-col gap-4">
-              <div className="flex justify-between items-start">
-                <h3 className="font-headline text-lg md:text-xl font-bold group-hover:text-primary transition-colors leading-tight text-on-surface">
-                  {q.title}
-                </h3>
+              <div className="flex items-center gap-2 mt-2.5 text-sm">
+                <span className="w-6 h-6 shrink-0 rounded-full bg-primary/10 text-primary text-[10px] font-extrabold flex items-center justify-center">{q.author.avatar_initial}</span>
+                <ProfileName userId={q.author_id} className="font-semibold text-on-surface">{q.author.name}</ProfileName>
+                <span className="text-xs text-on-surface-variant/70 whitespace-nowrap">· {timeAgo(q.created_at)}</span>
                 {q.is_resolved && (
-                  <CheckCircle className="h-5 w-5 text-green-500 shrink-0 mt-1" />
-                )}
-              </div>
-
-              {/* Author Row */}
-              <div className="flex items-center gap-3">
-                <div className="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center text-[10px] font-bold text-on-surface">
-                  {q.author.avatar_initial}
-                </div>
-                <ProfileName userId={q.author_id} className="text-sm font-medium text-on-surface">{q.author.name}</ProfileName>
-                {q.author.is_top_contributor && (
-                  <span className="bg-primary/20 text-primary text-[9px] font-bold uppercase px-2 py-0.5 rounded border border-primary/20">
-                    Top Contributor
+                  <span className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-green-700 whitespace-nowrap">
+                    <CheckCircle className="h-4 w-4" /> Answered
                   </span>
                 )}
               </div>
 
-              {/* Tags Row */}
-              <div className="flex flex-wrap gap-2">
-                {q.tags.map(tag => (
-                  <span key={tag} className="bg-surface-container-high text-on-surface-variant/70 px-3 py-1 rounded-full text-[10px] font-bold border border-outline-variant/5">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-
-              {/* Meta Row */}
-              <div className="flex items-center gap-6 text-on-surface-variant/50 text-xs font-bold">
-                <span className="bg-primary/10 text-primary px-2.5 py-1 rounded-full font-bold uppercase tracking-wider border border-primary/10">
-                  {q.topic.name}
+              <div className="flex items-center gap-4 mt-3 pt-3 border-t border-outline-variant/15 text-[13px] font-semibold text-on-surface-variant">
+                <span className="bg-primary/10 text-primary px-2.5 py-1 rounded-lg text-[10.5px] font-extrabold uppercase tracking-wider truncate max-w-[45%]">{q.topic.name}</span>
+                <button
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    likes.toggle("question", q.id);
+                  }}
+                  aria-pressed={liked}
+                  aria-label={liked ? "Unlike" : "Like"}
+                  className={`inline-flex items-center gap-1.5 font-bold cursor-pointer active:scale-95 ${liked ? "text-[#e0245e]" : "hover:text-[#e0245e]"}`}
+                >
+                  <Heart className={`h-[15px] w-[15px] ${liked ? "fill-[#e0245e]" : ""}`} />
+                  {n}
+                </button>
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <MessageCircle className="h-[15px] w-[15px]" />
+                  {q.answer_count === 0 ? "No answers yet" : `${q.answer_count} ${q.answer_count === 1 ? "answer" : "answers"}`}
                 </span>
-                {q.is_resolved && <span className="text-green-500">✓ Solved</span>}
-                <div className="flex items-center gap-1.5">
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  {q.answer_count === 0 ? "No answers yet" : `${q.answer_count} answer${q.answer_count > 1 ? "s" : ""}`}
-                </div>
-                <span>{timeAgo(q.created_at)}</span>
               </div>
-            </div>
-            
-            {/* Mobile Chevron */}
-            <div className="flex items-center md:hidden">
-              <ChevronRight className="h-5 w-5 text-on-surface-variant/20" />
-            </div>
-          </Link>
-        ))}
+            </Link>
+          );
+        })}
 
         {loading && (
           <p className="text-center py-20 text-on-surface-variant/50 font-serif italic">Loading questions...</p>

@@ -19,6 +19,7 @@ interface Notification {
 
 const ICONS: Record<string, { Icon: typeof Bell; className: string }> = {
   answer: { Icon: MessageSquare, className: "bg-primary/15 text-primary" },
+  reply: { Icon: MessageSquare, className: "bg-primary/15 text-primary" },
   accepted: { Icon: Check, className: "bg-green-500/15 text-green-500" },
   join_request: { Icon: UserPlus, className: "bg-primary/15 text-primary" },
   join_accepted: { Icon: Users, className: "bg-green-500/15 text-green-500" },

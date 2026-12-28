@@ -2,7 +2,8 @@
 import { ProfileName } from "@/components/community/ProfileSheet";
 
 import { useState, useEffect } from "react";
-import { ArrowLeft, ArrowUp, CheckCircle, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle, CornerDownRight, Heart, MessageCircle, Reply, Send, Trash2, X } from "lucide-react";
+import { useLikes, type LikeType } from "@/lib/communityLikes";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
@@ -19,6 +20,16 @@ interface Answer {
   created_at: string;
 }
 
+interface ReplyItem {
+  id: string;
+  answer_id: string;
+  body: string;
+  likes: number;
+  author: AuthorInfo;
+  author_id: string | null;
+  created_at: string;
+}
+
 interface QuestionDetail {
   id: string;
   title: string;
@@ -27,9 +38,36 @@ interface QuestionDetail {
   course: string;
   tags: string[];
   answer_count: number;
+  upvotes: number;
   author_id: string | null;
   created_at: string;
 }
+
+/** Heart button with a count. */
+function LikeButton({ on, count, onClick, size = 16, label }: { on: boolean; count: number; onClick: () => void; size?: number; label?: boolean }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={on}
+      aria-label={on ? "Unlike" : "Like"}
+      className={`inline-flex items-center gap-1.5 font-bold transition-colors cursor-pointer active:scale-95 ${on ? "text-[#e0245e]" : "text-on-surface-variant hover:text-[#e0245e]"}`}
+    >
+      <Heart style={{ width: size, height: size }} className={on ? "fill-[#e0245e]" : ""} />
+      {count}
+      {label && ` ${count === 1 ? "Like" : "Likes"}`}
+    </button>
+  );
+}
+
+function Avatar({ initial, small }: { initial: string; small?: boolean }) {
+  return (
+    <span className={`${small ? "w-6 h-6 text-[10px]" : "w-8 h-8 text-xs"} shrink-0 rounded-full bg-primary/10 text-primary font-extrabold flex items-center justify-center`}>
+      {initial}
+    </span>
+  );
+}
+
+const SHOW_REPLIES = 2;
 
 export default function QuestionDetailPage() {
   const { id } = useParams();
@@ -41,14 +79,23 @@ export default function QuestionDetailPage() {
   const [posting, setPosting] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
   const [me, setMe] = useState<string | null>(null);
+  const [replies, setReplies] = useState<ReplyItem[]>([]);
+  const [replyTo, setReplyTo] = useState<{ answerId: string; userId: string | null; name: string } | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [replying, setReplying] = useState(false);
+  const [openThreads, setOpenThreads] = useState<Set<string>>(new Set());
   const router = useRouter();
+  const likes = useLikes(
+    ["question", "answer", "reply"] as LikeType[],
+    [String(id), ...answers.map((a) => a.id), ...replies.map((r) => r.id)]
+  );
 
   async function loadThread() {
     const supabase = createClient();
     supabase.auth.getUser().then(({ data }) => setMe(data.user?.id || null));
     const { data: q, error } = await supabase
       .from("questions")
-      .select("id, title, body, tags, answer_count, created_at, author_id")
+      .select("id, title, body, tags, answer_count, upvotes, created_at, author_id")
       .eq("id", String(id))
       .maybeSingle();
     if (error || !q) {
@@ -63,7 +110,15 @@ export default function QuestionDetailPage() {
       .order("is_accepted", { ascending: false })
       .order("upvotes", { ascending: false });
     const answerRows = (rows || []) as { id: string; body: string; upvotes: number | null; is_accepted: boolean | null; created_at: string; author_id: string | null }[];
-    const authorOf = await loadAuthors(supabase, [q.author_id, ...answerRows.map((a) => a.author_id)]);
+    // Replies need the 20261230 database update; until then there are none.
+    const { data: replyData } = await supabase
+      .from("answer_replies")
+      .select("id, answer_id, body, likes, created_at, author_id")
+      .eq("question_id", q.id)
+      .order("created_at", { ascending: true });
+    const replyRows = (replyData || []) as { id: string; answer_id: string; body: string; likes: number | null; created_at: string; author_id: string | null }[];
+    const authorOf = await loadAuthors(supabase, [q.author_id, ...answerRows.map((a) => a.author_id), ...replyRows.map((r) => r.author_id)]);
+    setReplies(replyRows.map((r) => ({ ...r, likes: r.likes ?? 0, author: authorOf(r.author_id) })));
     const tags: string[] = q.tags || [];
     recordActivity({ kind: "question", title: q.title, subtitle: `Community · ${tags[0] || "General"}`, href: `/community/${q.id}`, itemKey: `question:${q.id}` });
     setQuestion({
@@ -74,6 +129,7 @@ export default function QuestionDetailPage() {
       course: tags[0] || "General",
       tags: tags.slice(1),
       answer_count: q.answer_count ?? 0,
+      upvotes: q.upvotes ?? 0,
       author_id: q.author_id,
       created_at: q.created_at,
     });
@@ -100,6 +156,10 @@ export default function QuestionDetailPage() {
     const channel = supabase
       .channel(`answers:${id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "answers", filter: `question_id=eq.${id}` }, () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => loadThread(), 300);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "answer_replies", filter: `question_id=eq.${id}` }, () => {
         clearTimeout(timer);
         timer = setTimeout(() => loadThread(), 300);
       })
@@ -162,6 +222,42 @@ export default function QuestionDetailPage() {
     await loadThread();
   }
 
+  async function postReply() {
+    if (!question || !replyTo || !replyText.trim()) return;
+    setReplying(true);
+    const supabase = createClient();
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) {
+      setReplying(false);
+      return alert("Please log in to reply.");
+    }
+    const { error } = await supabase.from("answer_replies").insert({
+      answer_id: replyTo.answerId,
+      question_id: question.id,
+      body: replyText.trim().slice(0, 2000),
+      author_id: data.user.id,
+      reply_to: replyTo.userId,
+    });
+    setReplying(false);
+    if (error) return alert(`Your reply couldn't be posted: ${error.message}`);
+    setOpenThreads((s) => new Set(s).add(replyTo.answerId));
+    setReplyText("");
+    setReplyTo(null);
+    await loadThread();
+  }
+
+  async function deleteReply(replyId: string) {
+    if (!confirm("Delete your reply?")) return;
+    const { error } = await createClient().from("answer_replies").delete().eq("id", replyId);
+    if (error) return alert(`Couldn't delete: ${error.message}`);
+    await loadThread();
+  }
+
+  const startReply = (answerId: string, userId: string | null, name: string) => {
+    setReplyTo({ answerId, userId, name });
+    setReplyText("");
+  };
+
   if (notFound) {
     return (
       <div className="min-h-screen bg-surface p-12 flex flex-col items-center justify-center gap-4 text-on-surface-variant">
@@ -179,137 +275,168 @@ export default function QuestionDetailPage() {
     );
   }
 
+  const replyBox = (answerId: string) =>
+    replyTo?.answerId === answerId && (
+      <div className="mt-3">
+        <div className="flex items-center justify-between text-xs font-bold text-primary mb-1.5">
+          Replying to {replyTo.name}
+          <button onClick={() => setReplyTo(null)} aria-label="Cancel reply" className="p-1 text-on-surface-variant cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="flex items-end gap-2">
+          <textarea
+            autoFocus
+            value={replyText}
+            onChange={(e) => setReplyText(e.target.value)}
+            rows={2}
+            maxLength={2000}
+            placeholder="Write a reply..."
+            className="flex-1 resize-none rounded-xl border-[1.5px] border-primary bg-surface-container-lowest px-3 py-2.5 text-sm text-on-surface outline-none"
+          />
+          <button
+            onClick={postReply}
+            disabled={replying || !replyText.trim()}
+            aria-label="Send reply"
+            className="w-11 h-11 shrink-0 rounded-xl bg-primary text-on-primary flex items-center justify-center disabled:opacity-40 cursor-pointer"
+          >
+            <Send className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    );
+
   return (
-    <div className="min-h-screen bg-surface text-on-surface p-6 md:p-12 pb-32 transition-colors duration-300">
-      {/* Back Link */}
-      <Link 
-        href="/community" 
-        className="inline-flex items-center gap-2 text-on-surface-variant/40 hover:text-primary transition-colors text-sm font-label mb-8 group"
-      >
-        <ArrowLeft className="h-4 w-4 group-hover:-translate-x-1 transition-transform" />
-        Back to Community
+    <div className="min-h-screen bg-surface text-on-surface px-4 py-5 md:p-12 pb-32 max-w-3xl">
+      <Link href="/community" className="inline-flex items-center gap-2 text-on-surface font-bold text-sm mb-4 hover:text-primary transition-colors">
+        <ArrowLeft className="h-5 w-5" />
+        Community
       </Link>
 
-      {/* Question Header Section */}
-      <article className="mb-12 border-b border-outline-variant/10 pb-10">
-        <h1 className="font-headline text-3xl md:text-4xl font-bold mb-6 leading-tight text-on-surface">
-          {question.title}
-        </h1>
-
-        <div className="flex flex-wrap items-center gap-4 mb-8">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold shadow-inner">
-              {question.author.avatar_initial}
-            </div>
-            <ProfileName userId={question.author_id} className="font-medium text-on-surface">{question.author.name}</ProfileName>
-            <span className="text-xs text-on-surface-variant/60">{timeAgo(question.created_at)}</span>
-            {me && question.author_id === me && (
-              <button onClick={deleteQuestion} className="ml-2 inline-flex items-center gap-1 text-xs font-bold text-red-600 hover:underline">
-                <Trash2 className="h-3.5 w-3.5" /> Delete
-              </button>
-            )}
-          </div>
-          <div className="h-4 w-[1px] bg-outline-variant/20 hidden md:block" />
-          <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border border-primary/10">
-            {question.course}
-          </span>
-          <div className="flex gap-2">
-            {question.tags.map(tag => (
-              <span key={tag} className="bg-surface-container-high text-on-surface-variant/70 px-3 py-1 rounded-full text-xs font-bold border border-outline-variant/5">
-                {tag}
-              </span>
-            ))}
-          </div>
+      {/* Question */}
+      <article className="bg-surface-container-lowest border border-outline-variant/15 rounded-2xl p-4 md:p-6 shadow-sm">
+        <h1 className="font-headline text-xl md:text-3xl font-extrabold leading-tight text-on-surface">{question.title}</h1>
+        <div className="flex items-center gap-2 mt-3 text-sm">
+          <Avatar initial={question.author.avatar_initial} small />
+          <ProfileName userId={question.author_id} className="font-semibold text-on-surface">{question.author.name}</ProfileName>
+          <span className="text-xs text-on-surface-variant/70">· {timeAgo(question.created_at)}</span>
+          {me && question.author_id === me && (
+            <button onClick={deleteQuestion} className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-red-600 cursor-pointer">
+              <Trash2 className="h-3.5 w-3.5" /> Delete
+            </button>
+          )}
         </div>
-
-        <div className="p-8 bg-surface-container-lowest rounded-3xl border border-outline-variant/10 leading-relaxed font-body text-on-surface/80 text-lg shadow-sm">
-          {question.body}
+        {question.body && <p className="mt-3 text-[15px] leading-relaxed text-on-surface/85 whitespace-pre-line">{question.body}</p>}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4 pt-3 border-t border-outline-variant/15 text-[13px]">
+          <span className="bg-primary/10 text-primary px-2.5 py-1 rounded-lg text-[10.5px] font-extrabold uppercase tracking-wider">{question.course}</span>
+          {question.tags.map((tag) => (
+            <span key={tag} className="bg-surface-container-high text-on-surface-variant px-2.5 py-1 rounded-lg text-[10.5px] font-bold">{tag}</span>
+          ))}
+          <LikeButton on={likes.isLiked("question", question.id)} count={likes.count("question", question.id, question.upvotes)} onClick={() => likes.toggle("question", question.id)} size={15} />
+          <span className="inline-flex items-center gap-1.5 font-semibold text-on-surface-variant">
+            <MessageCircle className="w-[15px] h-[15px]" />
+            {answers.length} {answers.length === 1 ? "answer" : "answers"}
+          </span>
         </div>
       </article>
 
-      {/* Post Answer Form */}
-      <section className="mb-16">
-        <h3 className="font-headline text-xl font-bold mb-6 text-on-surface">Your Answer</h3>
-        <div className="bg-surface-container-low border border-outline-variant/10 rounded-3xl p-6 focus-within:border-primary/50 transition-all shadow-sm">
-          <textarea 
+      {/* Answers */}
+      <h2 className="font-headline text-lg font-extrabold mt-7 mb-3 text-on-surface">
+        {answers.length} {answers.length === 1 ? "Answer" : "Answers"}
+      </h2>
+      {answers.length === 0 && <p className="text-on-surface-variant/70 text-sm mb-4">No answers yet. Share what you know.</p>}
+
+      <div className="space-y-3">
+        {answers.map((answer) => {
+          const thread = replies.filter((r) => r.answer_id === answer.id);
+          const open = openThreads.has(answer.id);
+          const shown = open ? thread : thread.slice(0, SHOW_REPLIES);
+          const hidden = thread.length - shown.length;
+          return (
+            <div
+              key={answer.id}
+              className={`bg-surface-container-lowest rounded-2xl p-4 md:p-5 shadow-sm ${answer.is_accepted ? "border-[1.5px] border-green-600" : "border border-outline-variant/15"}`}
+            >
+              {answer.is_accepted && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-green-700 bg-green-600/10 px-2 py-0.5 rounded-lg mb-2">
+                  <CheckCircle className="h-3.5 w-3.5" /> Best answer
+                </span>
+              )}
+              <div className="flex items-center gap-2 text-sm">
+                <Avatar initial={answer.author.avatar_initial} small />
+                <ProfileName userId={answer.author_id} className="font-semibold text-on-surface">{answer.author.name}</ProfileName>
+                <span className="text-xs text-on-surface-variant/70">· {timeAgo(answer.created_at)}</span>
+                {me && answer.author_id === me && (
+                  <button onClick={() => deleteAnswer(answer.id)} className="ml-auto p-1.5 text-on-surface-variant/60 hover:text-red-600 cursor-pointer" aria-label="Delete your answer">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+              <p className="mt-2.5 mb-3 text-[15px] leading-relaxed text-on-surface/90 whitespace-pre-line">{answer.body}</p>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
+                <LikeButton on={likes.isLiked("answer", answer.id)} count={likes.count("answer", answer.id, answer.upvotes)} onClick={() => likes.toggle("answer", answer.id)} label />
+                <button onClick={() => startReply(answer.id, answer.author_id, answer.author.name)} className="inline-flex items-center gap-1.5 font-bold text-on-surface-variant hover:text-primary cursor-pointer">
+                  <Reply className="w-4 h-4" /> Reply
+                </button>
+                {me && question.author_id === me && !answer.is_accepted && (
+                  <button onClick={() => acceptAnswer(answer.id)} className="inline-flex items-center gap-1.5 font-bold text-green-700 cursor-pointer">
+                    <CheckCircle className="h-4 w-4" /> Mark best
+                  </button>
+                )}
+              </div>
+
+              {(thread.length > 0 || replyTo?.answerId === answer.id) && (
+                <div className="mt-3 ml-1.5 pl-3 border-l-2 border-outline-variant/30">
+                  {shown.map((r) => (
+                    <div key={r.id} className="py-2">
+                      <div className="flex items-center gap-2 text-[13px]">
+                        <Avatar initial={r.author.avatar_initial} small />
+                        <ProfileName userId={r.author_id} className="font-semibold text-on-surface">{r.author.name}</ProfileName>
+                        <span className="text-xs text-on-surface-variant/70">· {timeAgo(r.created_at)}</span>
+                        {me && r.author_id === me && (
+                          <button onClick={() => deleteReply(r.id)} className="ml-auto p-1 text-on-surface-variant/60 hover:text-red-600 cursor-pointer" aria-label="Delete your reply">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <p className="mt-1.5 mb-2 text-sm leading-relaxed text-on-surface/90 whitespace-pre-line">{r.body}</p>
+                      <div className="flex items-center gap-5 text-[12.5px]">
+                        <LikeButton on={likes.isLiked("reply", r.id)} count={likes.count("reply", r.id, r.likes)} onClick={() => likes.toggle("reply", r.id)} size={14} />
+                        <button onClick={() => startReply(answer.id, r.author_id, r.author.name)} className="inline-flex items-center gap-1.5 font-bold text-on-surface-variant hover:text-primary cursor-pointer">
+                          <Reply className="w-3.5 h-3.5" /> Reply
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {hidden > 0 && (
+                    <button onClick={() => setOpenThreads((s) => new Set(s).add(answer.id))} className="inline-flex items-center gap-1.5 text-[13px] font-bold text-primary py-1 cursor-pointer">
+                      <CornerDownRight className="w-4 h-4" /> View {hidden} more {hidden === 1 ? "reply" : "replies"}
+                    </button>
+                  )}
+                  {replyBox(answer.id)}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Post an answer */}
+      <section className="mt-8">
+        <h3 className="font-headline text-lg font-extrabold mb-3 text-on-surface">Your answer</h3>
+        <div className="bg-surface-container-lowest border border-outline-variant/15 rounded-2xl p-4 focus-within:border-primary/50 transition-all shadow-sm">
+          <textarea
             value={newAnswer}
             onChange={(e) => setNewAnswer(e.target.value)}
-            placeholder="Share your legal analysis here..."
-            className="w-full h-40 bg-transparent resize-none outline-none text-on-surface font-body text-base placeholder:text-on-surface-variant/30"
+            placeholder="Share what you know..."
+            className="w-full h-28 bg-transparent resize-none outline-none text-on-surface text-[15px] placeholder:text-on-surface-variant/40"
           />
-          <div className="flex items-center justify-between gap-4 mt-4 pt-4 border-t border-outline-variant/10">
+          <div className="flex items-center justify-between gap-4 mt-3 pt-3 border-t border-outline-variant/15">
             <p className="text-sm text-red-600 font-medium">{postError}</p>
-            <button onClick={postAnswer} disabled={posting} className="disabled:opacity-50 bg-primary text-on-primary px-8 py-3 rounded-xl font-bold hover:scale-105 active:scale-95 transition-all shadow-lg shadow-primary/20">
-              {posting ? "Posting..." : "Post Answer"}
+            <button onClick={postAnswer} disabled={posting} className="disabled:opacity-50 bg-primary text-on-primary px-6 h-11 rounded-xl font-bold cursor-pointer">
+              {posting ? "Posting..." : "Post answer"}
             </button>
           </div>
-        </div>
-      </section>
-
-      {/* Answers Feed */}
-      <section>
-        <div className="flex items-center justify-between mb-8">
-          <h2 className="font-headline text-2xl font-bold text-on-surface">{answers.length} Answers</h2>
-
-        </div>
-
-        {answers.length === 0 && (
-          <p className="text-on-surface-variant/60 font-serif italic">No answers yet. Share what you know.</p>
-        )}
-        <div className="space-y-8">
-          {answers.map((answer) => (
-            <div key={answer.id} className="bg-surface-container-lowest border border-outline-variant/10 rounded-3xl p-6 md:p-8 shadow-sm">
-              <div className="flex gap-6">
-                {/* Voting Left */}
-                <div className="flex flex-col items-center gap-1 pt-1">
-                  <ArrowUp className="h-6 w-6 text-on-surface-variant/20" />
-                  <span className="font-headline font-bold text-lg text-primary">{answer.upvotes}</span>
-                </div>
-
-                {/* Main Answer Content */}
-                <div className="flex-1">
-                  <div className="flex justify-between items-start mb-6">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-xs font-bold text-on-surface">
-                        {answer.author.avatar_initial}
-                      </div>
-                      <div>
-                        <div className="font-bold flex items-center gap-2 uppercase tracking-wide text-sm text-on-surface">
-                          <ProfileName userId={answer.author_id}>{answer.author.name}</ProfileName>
-                          {answer.is_accepted && (
-                            <span className="inline-flex items-center gap-1 normal-case tracking-normal text-xs text-green-500">
-                              <CheckCircle className="h-4 w-4" /> Best answer
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[10px] text-on-surface-variant/40 font-bold uppercase">Posted {timeAgo(answer.created_at)}</div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1">
-                    {me && question.author_id === me && !answer.is_accepted && (
-                      <button
-                        onClick={() => acceptAnswer(answer.id)}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-green-600 border border-green-600/30 rounded-lg px-3 py-1.5 hover:bg-green-600/10"
-                      >
-                        <CheckCircle className="h-3.5 w-3.5" /> Best answer
-                      </button>
-                    )}
-                    {me && answer.author_id === me && (
-                      <button onClick={() => deleteAnswer(answer.id)} className="p-2 text-on-surface-variant/50 hover:text-red-600" aria-label="Delete your answer">
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
-                    </div>
-                  </div>
-
-                  <div className="text-on-surface/90 leading-relaxed font-body text-base mb-8">
-                    {answer.body}
-                  </div>
-
-                </div>
-              </div>
-            </div>
-          ))}
         </div>
       </section>
     </div>
