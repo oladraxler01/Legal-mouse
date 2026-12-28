@@ -23,7 +23,6 @@ interface StatutesClientProps {
 
 export default function StatutesClient({ initialStatutes = [] }: StatutesClientProps) {
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState("All");
   const [statutes, setStatutes] = useState<Statute[]>(initialStatutes);
   const [loading, setLoading] = useState(initialStatutes.length === 0);
 
@@ -56,43 +55,11 @@ export default function StatutesClient({ initialStatutes = [] }: StatutesClientP
     fetchStatutes();
   }, []);
 
-  // Determine unique categories dynamically from the 'type' column
-  const availableCategories = Array.from(
-    new Set(statutes.map((s) => s.type).filter(Boolean))
-  ).sort();
-  const categories = ["All", ...availableCategories];
-
-  // Filter statutes using the 'type' column and search query
-  const filteredStatutes = statutes.filter((statute) => {
-    const matchesSearch = statute.title.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory =
-      activeCategory === "All" ||
-      statute.type?.toLowerCase() === activeCategory.toLowerCase() ||
-      (statute.type === "Statute" &&
-        statute.sub_type &&
-        activeCategory.toLowerCase().includes(statute.sub_type.toLowerCase()));
-
-    return matchesSearch && matchesCategory;
-  });
-
-  // Group filtered statutes by category/type
-  const groupedStatutes = filteredStatutes.reduce((acc, statute) => {
-    const category =
-      statute.type && statute.type !== "Statute"
-        ? statute.type
-        : statute.sub_type
-        ? `${statute.sub_type} Law`
-        : statute.type || "Statutory Resources";
-
-    if (!acc[category]) {
-      acc[category] = [];
-    }
-    acc[category].push(statute);
-    return acc;
-  }, {} as Record<string, Statute[]>);
-
-  // Sort groups alphabetically
-  const sortedGroups = Object.keys(groupedStatutes).sort();
+  // One plain A-Z list (no course groups), filtered by the search box.
+  const q = searchQuery.trim().toLowerCase();
+  const filteredStatutes = statutes
+    .filter((statute) => !q || statute.title.toLowerCase().includes(q))
+    .sort((x, y) => x.title.localeCompare(y.title));
 
   return (
     <div className="min-h-screen bg-surface text-on-surface p-6 md:p-12 pb-40 transition-colors duration-300">
@@ -108,14 +75,14 @@ export default function StatutesClient({ initialStatutes = [] }: StatutesClientP
           Statutory Resources
         </h1>
         <p className="font-body text-on-surface-variant text-lg">
-          Browse, filter, and review legislative acts and frameworks.
+          Every statute in one list. Search by name.
         </p>
       </header>
 
       {/* Top Bar Filters & Search */}
       <div className="flex flex-col lg:flex-row gap-6 mb-10 animate-in fade-in slide-in-from-bottom-4 duration-500 delay-100">
         {/* Search */}
-        <div className="relative w-full lg:w-1/3">
+        <div className="relative w-full lg:w-1/2">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
             <Search className="h-5 w-5 text-on-surface-variant/70" />
           </div>
@@ -128,24 +95,11 @@ export default function StatutesClient({ initialStatutes = [] }: StatutesClientP
           />
         </div>
 
-        {/* Categories (Filter tabs driven by the 'type' column) */}
-        <div className="flex-1 overflow-x-auto pb-2 -mb-2">
-          <div className="flex items-center gap-3 w-max">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setActiveCategory(cat)}
-                className={`px-5 py-3 rounded-xl font-label text-sm font-bold transition-all whitespace-nowrap border ${
-                  activeCategory === cat
-                    ? "bg-primary/20 text-primary border-primary/30"
-                    : "bg-surface-container text-on-surface-variant border-outline-variant/10 hover:bg-surface-container-high hover:text-on-surface"
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-        </div>
+        {!loading && (
+          <p className="self-center text-sm font-label text-on-surface-variant">
+            {filteredStatutes.length} {filteredStatutes.length === 1 ? "statute" : "statutes"}
+          </p>
+        )}
       </div>
 
       {/* Main List Area with Groupings */}
@@ -155,15 +109,9 @@ export default function StatutesClient({ initialStatutes = [] }: StatutesClientP
             Loading statutory resources...
           </div>
         ) : filteredStatutes.length > 0 ? (
-          <div className="space-y-12">
-            {sortedGroups.map((group) => (
-              <div key={group} className="space-y-4">
-                <h2 className="font-serif text-2xl font-bold text-on-surface border-b border-outline-variant/10 pb-2">
-                  {group}
-                </h2>
-                <div className="bg-surface-container border border-outline-variant/10 rounded-2xl overflow-hidden shadow-sm">
+          <div className="bg-surface-container border border-outline-variant/10 rounded-2xl overflow-hidden shadow-sm">
                   <div className="divide-y divide-outline-variant/10">
-                    {groupedStatutes[group].map((statute) => (
+                    {filteredStatutes.map((statute) => (
                       <div
                         key={statute.id}
                         className="w-full flex flex-col sm:flex-row sm:items-center justify-between p-5 hover:bg-surface-container-high transition-colors group gap-4"
@@ -176,9 +124,6 @@ export default function StatutesClient({ initialStatutes = [] }: StatutesClientP
                             {/* Title column mapped for display name */}
                             <span className="font-serif text-xl font-bold text-on-surface">
                               {statute.title}
-                            </span>
-                            <span className="font-label text-xs text-on-surface-variant font-medium uppercase tracking-wider mt-1">
-                              {statute.type || (statute.sub_type ? `${statute.sub_type} Law` : "Statute")}
                             </span>
                           </div>
                         </div>
@@ -204,9 +149,6 @@ export default function StatutesClient({ initialStatutes = [] }: StatutesClientP
                       </div>
                     ))}
                   </div>
-                </div>
-              </div>
-            ))}
           </div>
         ) : (
           /* Empty State */
