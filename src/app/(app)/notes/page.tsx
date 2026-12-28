@@ -77,7 +77,7 @@ export default function NotesPage() {
       </header>
 
       {/* Course tabs */}
-      <div className="-mx-5 md:mx-0 px-5 md:px-0 flex gap-2 overflow-x-auto pb-3 mb-4 [scrollbar-width:none]">
+      <div data-tour="course-tabs" className="-mx-5 md:mx-0 px-5 md:px-0 flex gap-2 overflow-x-auto pb-3 mb-4 [scrollbar-width:none]">
         {tabs.map((t) => (
           <button
             key={t.slug}
@@ -91,7 +91,7 @@ export default function NotesPage() {
           </button>
         ))}
         {restricted && (
-          <Link href="/courses/add" className="shrink-0 flex items-center gap-1 px-4 py-2 rounded-full text-sm font-semibold text-primary border border-dashed border-primary/60">
+          <Link href="/courses/add" data-tour="add-course" className="shrink-0 flex items-center gap-1 px-4 py-2 rounded-full text-sm font-semibold text-primary border border-dashed border-primary/60">
             <Plus className="w-4 h-4" /> Add course
           </Link>
         )}
@@ -114,7 +114,7 @@ export default function NotesPage() {
         </p>
       )}
 
-      <div className="space-y-2.5 max-w-3xl">
+      <div data-tour="topics" className="space-y-2.5 max-w-3xl">
         {loading && [1, 2, 3, 4, 5].map((n) => <div key={n} className="h-16 rounded-2xl bg-surface-container animate-pulse" />)}
 
         {!loading && current && notes.length === 0 && (

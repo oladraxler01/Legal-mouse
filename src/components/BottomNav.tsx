@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import ProBadge from "@/components/pro/ProBadge";
 import { formatDate, useProStatus } from "@/lib/proClient";
@@ -20,6 +20,13 @@ export default function BottomNav() {
   const [lastPath, setLastPath] = useState(pathname);
   const { mode: installMode, install } = useInstall();
   const [iosOpen, setIosOpen] = useState(false);
+
+  // The app tour opens and closes this menu to show what is inside.
+  useEffect(() => {
+    const on = (e: Event) => setMoreOpen(!!(e as CustomEvent<boolean>).detail);
+    window.addEventListener("lm-more-menu", on);
+    return () => window.removeEventListener("lm-more-menu", on);
+  }, []);
 
   // Close the menu whenever the page changes.
   if (pathname !== lastPath) {
@@ -65,6 +72,7 @@ export default function BottomNav() {
                     <Link
                       key={href}
                       href={href}
+                      data-tour={`nav-${href}`}
                       className={`flex flex-col items-center gap-2 rounded-2xl py-4 px-2 text-center transition-colors ${
                         active ? "bg-primary/15 text-primary" : "bg-surface-container text-on-surface hover:bg-surface-container-high"
                       }`}
@@ -138,6 +146,7 @@ export default function BottomNav() {
           <button
             onClick={() => setMoreOpen(true)}
             aria-label="All features"
+            data-tour="more"
             className={`flex flex-col items-center justify-center gap-1 transition-colors ${moreActive || moreOpen ? "text-primary" : "text-on-surface-variant"}`}
           >
             <LayoutGrid className="h-5 w-5" />

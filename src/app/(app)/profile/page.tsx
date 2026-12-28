@@ -24,6 +24,7 @@ import { createClient } from "@/lib/supabase";
 import { loadActiveDays, loadRecentActivity, type ActivityItem } from "@/lib/activity";
 import { timeAgo } from "@/lib/community";
 import Link from "next/link";
+import { resetTours, startTour } from "@/lib/tours";
 
 interface Profile {
   id: string;
@@ -321,7 +322,7 @@ export default function ProfilePage() {
                   <p className="text-white/60 font-body mb-6">{userEmail}</p>
                   <div className="flex flex-wrap justify-center md:justify-start gap-3">
                     {profile.student_id && (
-                      <span className="bg-white text-primary text-xs font-extrabold tracking-wider px-4 py-1.5 rounded-full font-mono" title="Your Legal Mouse student ID">
+                      <span data-tour="student-id" className="bg-white text-primary text-xs font-extrabold tracking-wider px-4 py-1.5 rounded-full font-mono" title="Your Legal Mouse student ID">
                         {profile.student_id}
                       </span>
                     )}
@@ -443,6 +444,25 @@ export default function ProfilePage() {
               </div>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* App tours */}
+      <section className="mb-16">
+        <div data-tour="replay-tours" className="bg-surface-container-lowest border border-outline-variant/15 rounded-[2rem] p-6 flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="flex-1">
+            <div className="text-sm font-bold text-on-surface">App tour</div>
+            <p className="text-xs text-on-surface-variant mt-1">See how Legal Mouse works again. Page tips will also show again on each page.</p>
+          </div>
+          <button
+            onClick={() => {
+              resetTours();
+              startTour("home");
+            }}
+            className="px-5 h-11 rounded-xl bg-primary text-on-primary font-bold text-sm cursor-pointer"
+          >
+            Replay the tour
+          </button>
         </div>
       </section>
 

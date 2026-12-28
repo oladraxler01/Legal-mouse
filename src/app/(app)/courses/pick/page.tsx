@@ -36,7 +36,7 @@ export default function PickCoursesPage() {
       return;
     }
     await refreshCourses();
-    router.replace("/notes");
+    router.replace("/dashboard");
   };
 
   // Already picked for this session: nothing to do here.

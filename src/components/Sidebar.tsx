@@ -16,6 +16,7 @@ function SidebarLink({ link, pathname, compact }: { link: NavLink; pathname: str
   return (
     <Link
       href={href}
+      data-tour={`nav-${href}`}
       className={`flex items-center gap-4 rounded-xl px-4 ${compact ? "py-2.5" : "py-3"} text-sm font-label font-bold transition-all duration-300 group ${
         isActive ? "bg-primary/10 text-primary" : "text-on-surface-variant/60 hover:bg-primary/5 hover:text-on-surface"
       }`}

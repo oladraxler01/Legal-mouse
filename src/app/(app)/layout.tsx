@@ -11,6 +11,7 @@ import CourseLockSheet from "@/components/courses/CourseLockSheet";
 import CourseGuard from "@/components/courses/CourseGuard";
 import SavedToast from "@/components/offline/SavedToast";
 import ProfileSheet from "@/components/community/ProfileSheet";
+import TourHost from "@/components/tour/TourHost";
 
 export default function AppLayout({
   children,
@@ -35,6 +36,7 @@ export default function AppLayout({
       <CourseGuard />
       <SavedToast />
       <ProfileSheet />
+      <TourHost />
     </div>
   );
 }
