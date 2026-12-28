@@ -11,15 +11,17 @@ export const NOTE_TAG_PREFIX = "Summary Notes: ";
 export interface NoteFolder {
   slug: string;
   name: string;
+  /** What students see, when it differs from the stored name. */
+  label?: string;
   /** Older course_tag values that also belong in this folder. */
   legacyTags?: string[];
 }
 
 export const NOTE_FOLDERS: NoteFolder[] = [
-  { slug: "legal-method", name: "Legal Method", legacyTags: ["Legal Methods", "Legal Method"] },
-  { slug: "logic", name: "Logic" },
-  { slug: "legal-writing", name: "Legal Writing" },
-  { slug: "contract-law", name: "Contract Law" },
+  { slug: "legal-method", name: "Legal Method", label: "Nigerian Legal Method", legacyTags: ["Legal Methods", "Legal Method"] },
+  { slug: "logic", name: "Logic", label: "Logic and Philosophy" },
+  { slug: "legal-writing", name: "Legal Writing", label: "Nigerian Legal Writing" },
+  { slug: "contract-law", name: "Contract Law", label: "Law of Contract" },
   { slug: "constitutional-law", name: "Constitutional Law" },
   { slug: "nigerian-legal-system", name: "Nigerian Legal System" },
   { slug: "property-law", name: "Property Law" },

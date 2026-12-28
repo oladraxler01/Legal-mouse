@@ -1,18 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { 
-  Play, 
-  X, 
-  Clock, 
-  Bookmark, 
-  Sparkles,
-  PlaySquare
-} from "lucide-react";
+import { Play, X, Clock, Bookmark, Plus, PlaySquare } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase";
 import { recordActivity } from "@/lib/activity";
+import { courseForVideoTag } from "@/lib/courses";
+import { useMyCourses } from "@/lib/coursesClient";
 
 interface VideoAnimation {
   id: string;
@@ -87,6 +82,14 @@ const STARTER_VIDEOS: VideoAnimation[] = [
 
 export default function VideoGallery() {
   const [videos, setVideos] = useState<VideoAnimation[]>([]);
+  const myCourses = useMyCourses();
+  // Only videos for the student's courses (videos not tied to a course show to everyone).
+  const shownVideos = !myCourses?.enabled
+    ? videos
+    : videos.filter((v) => {
+        const c = courseForVideoTag(v.course_name);
+        return !c || myCourses.mine.includes(c);
+      });
   const [loading, setLoading] = useState(true);
   const [selectedVideo, setSelectedVideo] = useState<VideoAnimation | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -177,7 +180,7 @@ export default function VideoGallery() {
         setSelectedVideo({
           id: "dynamic-video",
           title: title || "Case Animation",
-          description: "Auto-generated visualization from authorities.",
+          description: "Animated explainer for this case.",
           duration: "N/A",
           thumbnail_url: `https://img.youtube.com/vi/${ytId}/maxresdefault.jpg`,
           video_url: "",
@@ -207,16 +210,17 @@ export default function VideoGallery() {
               Video Vault
             </h1>
             <p className="font-body text-on-surface-variant/70 text-sm">
-              Cinematic AI visual summaries of foundational legal mechanics.
+              {myCourses?.enabled ? "Animated explainers for your courses." : "Animated explainers of key cases and topics."}
             </p>
           </div>
         </div>
 
-        {/* Highlight Banner */}
-        <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary/10 border border-primary/20 text-xs font-bold text-primary shadow-sm">
-          <Sparkles className="h-4 w-4" />
-          Powered by Google Veo 3.1
-        </div>
+        {myCourses?.enabled && (
+          <Link href="/courses/add" className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary/10 border border-primary/20 text-xs font-bold text-primary">
+            <Plus className="h-4 w-4" />
+            Add a course for more videos
+          </Link>
+        )}
       </header>
 
       {/* Grid */}
@@ -230,9 +234,15 @@ export default function VideoGallery() {
             </div>
           ))}
         </div>
+      ) : shownVideos.length === 0 ? (
+        <div className="text-center py-20 text-on-surface-variant max-w-md mx-auto">
+          <PlaySquare className="h-10 w-10 mx-auto mb-3 opacity-40" />
+          <p className="font-serif italic text-lg">No videos for your courses yet.</p>
+          <p className="text-sm mt-1">New animations are added regularly. Add a course to see its videos.</p>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {videos.map((video, idx) => (
+          {shownVideos.map((video, idx) => (
             <motion.div
               key={video.id}
               initial={{ opacity: 0, y: 20 }}
@@ -410,7 +420,7 @@ export default function VideoGallery() {
             exit={{ opacity: 0, y: 50 }}
             className="fixed bottom-10 left-1/2 -translate-x-1/2 z-[100] bg-surface-container-highest/90 border border-primary/30 text-on-surface px-6 py-4 rounded-2xl shadow-xl backdrop-blur-md flex items-center gap-3 font-label font-bold text-sm"
           >
-            <Sparkles className="h-5 w-5 text-primary animate-pulse" />
+            <Bookmark className="h-5 w-5 text-primary" />
             {toast}
           </motion.div>
         )}

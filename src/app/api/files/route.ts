@@ -2,6 +2,7 @@ import { getServerSupabase, unauthorizedResponse } from "@/lib/supabaseServer";
 import { getAdminSupabase } from "@/lib/supabaseAdmin";
 import { limitResponse, spendQuota } from "@/lib/pro";
 import { parseStorageUrl } from "@/lib/storageFiles";
+import { lockedResponse, noteAccess } from "@/lib/courseAccess";
 
 /**
  * Opens a library file (notes, cases, statutes, templates) for a signed-in student.
@@ -22,6 +23,10 @@ export async function POST(req: Request) {
   const file = parseStorageUrl(body.url);
   // Not one of our stored files (e.g. an outside link): nothing to protect.
   if (!file) return Response.json({ url: body.url ?? null });
+
+  // Summary Notes: only the student's courses, and topics after the first 5 need Pro.
+  const access = await noteAccess(user.id, body.url as string);
+  if (!access.ok) return lockedResponse(access);
 
   const feature = mode === "download" ? "downloads" : "reads";
   const q = await spendQuota(user.id, feature, { key: `${file.bucket}/${file.path}` });

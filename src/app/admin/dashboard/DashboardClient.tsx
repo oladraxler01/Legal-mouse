@@ -14,6 +14,7 @@ import {
   Link as LinkIcon, 
   FileUp, 
   LogOut, 
+  CalendarClock,
   Sparkles,
   ExternalLink,
   X,
@@ -37,6 +38,7 @@ import WaitlistManager from "./WaitlistManager";
 import PushSetup from "./PushSetup";
 import AmbassadorManager from "./AmbassadorManager";
 import ProManager from "./ProManager";
+import SessionsManager from "./SessionsManager";
 import { 
   universalUploadAction, 
   postAnnouncementAction, 
@@ -57,7 +59,7 @@ interface DashboardClientProps {
 }
 
 export default function DashboardClient({ initialAnnouncements = [] }: DashboardClientProps) {
-  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "supervisors" | "content" | "waitlist" | "push" | "ambassadors" | "pro">("uploader");
+  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "supervisors" | "content" | "waitlist" | "push" | "ambassadors" | "pro" | "sessions">("uploader");
 
   // -------------------------------------------------------------
   // Universal Uploader State
@@ -319,6 +321,17 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
           <Crown className="w-4 h-4" />
           Pro members
         </button>
+        <button
+          onClick={() => setActiveTab("sessions")}
+          className={`flex items-center gap-2.5 px-6 py-3 rounded-2xl font-label text-sm font-bold transition-all cursor-pointer ${
+            activeTab === "sessions"
+              ? "bg-primary text-on-primary shadow-lg shadow-primary/25"
+              : "bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+          }`}
+        >
+          <CalendarClock className="w-4 h-4" />
+          Sessions
+        </button>
       </div>
 
       {activeTab === "supervisors" && <SupervisorsReview />}
@@ -327,6 +340,7 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
       {activeTab === "push" && <PushSetup />}
       {activeTab === "ambassadors" && <AmbassadorManager />}
       {activeTab === "pro" && <ProManager />}
+      {activeTab === "sessions" && <SessionsManager />}
 
       {activeTab === "templates" && <TemplatesManager />}
 
@@ -467,7 +481,7 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
                   >
                     <option value="" disabled>Choose a folder…</option>
                     {NOTE_FOLDERS.map((f) => (
-                      <option key={f.slug} value={f.slug}>{f.name}</option>
+                      <option key={f.slug} value={f.slug}>{f.label || f.name}</option>
                     ))}
                   </select>
                   <p className="mt-2 text-xs text-on-surface-variant/70">The note appears in this folder on the Summary Notes page, not in Templates.</p>

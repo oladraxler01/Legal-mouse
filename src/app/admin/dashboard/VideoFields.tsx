@@ -1,24 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { COURSES } from "@/lib/courses";
 import { CheckCircle2, Link as LinkIcon, Play, X } from "lucide-react";
 
-export const VIDEO_COURSES = [
-  "Tort Law",
-  "Contract Law",
-  "Criminal Law",
-  "Constitutional Law",
-  "Land Law",
-  "Equity & Trusts",
-  "Law of Evidence",
-  "Commercial Law",
-  "Family Law",
-  "Jurisprudence",
-  "Legal Methods",
-  "Civil Procedure",
-  "Criminal Procedure",
-  "General",
-];
+/** The 27 courses (a video shows to students who have its course), plus "General" for everyone. */
+export const VIDEO_COURSES = [...COURSES.map((c) => c.name), "General"];
 
 export function youtubeId(url: string): string | null {
   const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);

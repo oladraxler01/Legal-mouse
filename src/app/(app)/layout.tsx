@@ -7,6 +7,8 @@ import PushPrompt from "@/components/pwa/PushPrompt";
 import KeyboardWatcher from "@/components/pwa/KeyboardWatcher";
 import AmbassadorGuard from "@/components/pwa/AmbassadorGuard";
 import LimitSheet from "@/components/pro/LimitSheet";
+import CourseLockSheet from "@/components/courses/CourseLockSheet";
+import CourseGuard from "@/components/courses/CourseGuard";
 
 export default function AppLayout({
   children,
@@ -27,6 +29,8 @@ export default function AppLayout({
       <KeyboardWatcher />
       <AmbassadorGuard />
       <LimitSheet />
+      <CourseLockSheet />
+      <CourseGuard />
     </div>
   );
 }

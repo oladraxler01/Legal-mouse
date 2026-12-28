@@ -1,5 +1,6 @@
 import { getAdminSupabase } from "@/lib/supabaseAdmin";
 import { parseStorageUrl } from "@/lib/storageFiles";
+import { noteAccess } from "@/lib/courseAccess";
 // Reads a document for the Assistant: a PDF, Word or text file, a photo of a page,
 // or one of the Summary Notes. Returns its text with [Page N] markers so answers can cite pages.
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
@@ -103,6 +104,12 @@ async function readNote(id: string): Promise<Omit<Result, "truncated"> | { error
   const { data } = await supabase.from("notes").select("title, summary, core_content, file_url").eq("id", id).maybeSingle();
   if (!data) return { error: "That note wasn't found.", status: 404 };
   const name = data.title || "Summary note";
+  // Same rule as opening it: the student's courses only, topics after 5 on Pro.
+  const user = await getSessionUser();
+  if (user && data.file_url) {
+    const access = await noteAccess(user.id, data.file_url);
+    if (!access.ok) return { error: access.reason === "pro" ? "That topic is on Pro. Go Pro to use it with the Assistant." : "That note is in a course you haven't added.", status: 403 };
+  }
   // The file is private: read it straight from our storage with the server key.
   const file = parseStorageUrl(data.file_url);
   if (file) {

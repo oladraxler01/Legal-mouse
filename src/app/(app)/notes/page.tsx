@@ -1,35 +1,27 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Search, Folder, FolderOpen, ChevronRight, Book, Briefcase, FileText, X } from "lucide-react";
 import Link from "next/link";
+import { Book, Folder, Lock, Plus, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import DocumentViewerModal from "@/components/modals/DocumentViewerModal";
-import { NOTE_FOLDERS, allNoteTags, folderForTag } from "@/lib/noteFolders";
+import { allNoteTags } from "@/lib/noteFolders";
+import { COURSES, EMPLOYMENT_SLUG, FREE_TOPICS, courseForNoteTag } from "@/lib/courses";
+import { showLocked, useMyCourses } from "@/lib/coursesClient";
 
 interface NoteItem {
   id: string;
   title: string;
   summary: string;
   file_url: string | null;
-  topic_order?: number;
 }
-
-interface FolderView {
-  slug: string;
-  name: string;
-  icon: typeof Folder;
-  notes: NoteItem[];
-}
-
-const EMPLOYMENT = "employment-law";
 
 export default function NotesPage() {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [folderNotes, setFolderNotes] = useState<Record<string, NoteItem[]>>({});
-  const [employmentNotes, setEmploymentNotes] = useState<NoteItem[]>([]);
+  const courses = useMyCourses();
+  const [byCourse, setByCourse] = useState<Record<string, NoteItem[]>>({});
   const [loading, setLoading] = useState(true);
-  const [openFolder, setOpenFolder] = useState<string | null>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [activeViewerDoc, setActiveViewerDoc] = useState<{ title: string; fileUrl: string } | null>(null);
 
   useEffect(() => {
@@ -40,166 +32,131 @@ export default function NotesPage() {
           .from("notes")
           .select("id, title, summary, core_content, file_url, course_tag, created_at")
           .in("course_tag", allNoteTags())
-          .order("created_at", { ascending: true }),
-        supabase.from("employment_notes").select("id, title, summary, file_url, topic_order").order("topic_order", { ascending: true }),
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true }),
+        supabase.from("employment_notes").select("id, title, summary, file_url, topic_order").order("topic_order", { ascending: true }).order("id", { ascending: true }),
       ]);
       if (error) console.error("Failed to load notes:", error);
-
       const grouped: Record<string, NoteItem[]> = {};
       (notes || []).forEach((n: { id: string; title: string; summary: string | null; core_content: string | null; file_url: string | null; course_tag: string }) => {
-        const folder = folderForTag(n.course_tag);
-        if (!folder) return;
-        (grouped[folder.slug] ||= []).push({
-          id: n.id,
-          title: n.title,
-          summary: n.summary || n.core_content || "",
-          file_url: n.file_url,
-        });
+        const slug = courseForNoteTag(n.course_tag);
+        if (slug) (grouped[slug] ||= []).push({ id: n.id, title: n.title, summary: n.summary || n.core_content || "", file_url: n.file_url });
       });
-      setFolderNotes(grouped);
-      setEmploymentNotes((employment || []) as NoteItem[]);
+      grouped[EMPLOYMENT_SLUG] = ((employment || []) as NoteItem[]).map((n) => ({ ...n, summary: n.summary || "" }));
+      setByCourse(grouped);
       setLoading(false);
     }
     load();
   }, []);
 
-  const folders: FolderView[] = useMemo(
-    () => [
-      ...NOTE_FOLDERS.map((f) => ({ slug: f.slug, name: f.name, icon: Folder, notes: folderNotes[f.slug] || [] })),
-      { slug: EMPLOYMENT, name: "Employment Law", icon: Briefcase, notes: employmentNotes },
-    ],
-    [folderNotes, employmentNotes]
-  );
+  // Until course selection is switched on, every course with notes shows and nothing is locked.
+  const restricted = !!courses?.enabled;
+  const tabs = useMemo(() => {
+    if (restricted) return COURSES.filter((c) => courses!.mine.includes(c.slug));
+    return COURSES.filter((c) => (byCourse[c.slug] || []).length > 0);
+  }, [restricted, courses, byCourse]);
+  const current = tabs.find((t) => t.slug === active) || tabs.find((t) => (byCourse[t.slug] || []).length > 0) || tabs[0];
+  const notes = current ? byCourse[current.slug] || [] : [];
+  const proOn = !!courses?.pro;
 
   const q = searchQuery.trim().toLowerCase();
-  const visibleFolders = folders.filter(
-    (f) => !q || f.name.toLowerCase().includes(q) || f.notes.some((n) => n.title.toLowerCase().includes(q))
-  );
-  const current = folders.find((f) => f.slug === openFolder);
+  const shown = notes.map((n, i) => ({ ...n, number: i + 1 })).filter((n) => !q || n.title.toLowerCase().includes(q));
+
+  const open = (n: NoteItem & { number: number }) => {
+    if (restricted && n.number > FREE_TOPICS && !proOn) return showLocked({ locked: "pro", course: current!.slug });
+    if (n.file_url) setActiveViewerDoc({ title: n.title, fileUrl: n.file_url });
+  };
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface p-6 md:p-12 pb-40 transition-colors duration-300">
-      <header className="mb-10">
+    <div className="min-h-screen bg-surface text-on-surface p-5 md:p-12 pb-40 transition-colors duration-300">
+      <header className="mb-6">
         <h1 className="font-serif text-4xl md:text-5xl font-bold tracking-tight mb-2 text-on-surface">Summary Notes</h1>
-        <p className="font-body text-on-surface-variant text-lg">Course notes, organised by subject</p>
+        <p className="font-body text-on-surface-variant text-base md:text-lg">
+          {restricted ? "Your courses this session" : "Course notes, organised by subject"}
+        </p>
       </header>
 
-      <div className="relative mb-10">
-        <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
-          <Search className="h-5 w-5 text-on-surface-variant/40" />
-        </div>
+      {/* Course tabs */}
+      <div className="-mx-5 md:mx-0 px-5 md:px-0 flex gap-2 overflow-x-auto pb-3 mb-4 [scrollbar-width:none]">
+        {tabs.map((t) => (
+          <button
+            key={t.slug}
+            ref={current?.slug === t.slug ? (el) => el?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined}
+            onClick={() => setActive(t.slug)}
+            className={`shrink-0 px-4 py-2 rounded-full text-sm font-semibold border transition-colors cursor-pointer ${
+              current?.slug === t.slug ? "bg-primary text-on-primary border-primary" : "bg-surface-container-lowest text-on-surface border-outline-variant/30"
+            }`}
+          >
+            {t.name}
+          </button>
+        ))}
+        {restricted && (
+          <Link href="/courses/add" className="shrink-0 flex items-center gap-1 px-4 py-2 rounded-full text-sm font-semibold text-primary border border-dashed border-primary/60">
+            <Plus className="w-4 h-4" /> Add course
+          </Link>
+        )}
+      </div>
+
+      <div className="relative mb-6">
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant/50" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search courses or notes..."
-          className="w-full bg-surface-container border border-outline-variant/10 rounded-2xl py-5 pl-14 pr-6 text-base font-label focus:border-primary/50 transition-all outline-none text-on-surface shadow-sm placeholder:text-on-surface-variant/50"
+          placeholder={current ? `Search ${current.name}` : "Search notes"}
+          className="w-full bg-surface-container border border-outline-variant/10 rounded-2xl py-3.5 pl-11 pr-4 text-sm font-label focus:border-primary/50 outline-none text-on-surface placeholder:text-on-surface-variant/50"
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-8">
-        {loading &&
-          [1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="bg-surface-container border border-outline-variant/10 rounded-2xl p-8 h-44 animate-pulse" />
-          ))}
+      {current && (
+        <p className="text-[11px] font-bold tracking-wider uppercase text-on-surface-variant mb-3">
+          {current.name} · {notes.length} {notes.length === 1 ? "topic" : "topics"}
+        </p>
+      )}
+
+      <div className="space-y-2.5 max-w-3xl">
+        {loading && [1, 2, 3, 4, 5].map((n) => <div key={n} className="h-16 rounded-2xl bg-surface-container animate-pulse" />)}
+
+        {!loading && current && notes.length === 0 && (
+          <div className="text-center py-16 text-on-surface-variant">
+            <Folder className="h-10 w-10 mx-auto mb-3 opacity-40" />
+            <p className="font-serif italic text-lg">Notes for {current.name} are coming soon.</p>
+            <p className="text-sm mt-1">They&apos;ll appear here as soon as the Legal Mouse team adds them.</p>
+          </div>
+        )}
 
         {!loading &&
-          visibleFolders.map((folder, idx) => {
-            const Icon = folder.icon;
+          shown.map((n) => {
+            const locked = restricted && n.number > FREE_TOPICS && !proOn;
             return (
               <button
-                key={folder.slug}
-                onClick={() => setOpenFolder(folder.slug)}
-                className="group text-left bg-surface-container border border-outline-variant/10 hover:border-primary/50 rounded-2xl p-7 md:p-8 transition-all duration-300 hover:shadow-lg hover:shadow-primary/20 animate-in fade-in slide-in-from-bottom-4"
-                style={{ animationDelay: `${idx * 60}ms`, animationFillMode: "both" }}
+                key={n.id}
+                onClick={() => open(n)}
+                className={`w-full flex items-center gap-3 text-left rounded-2xl px-4 py-3.5 border transition-colors cursor-pointer ${
+                  locked ? "bg-surface-container-low border-outline-variant/10" : "bg-surface-container-lowest border-outline-variant/20 hover:border-primary/40"
+                }`}
               >
-                <div className="flex justify-between items-start mb-6">
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary group-hover:scale-110 transition-all duration-300">
-                    <Icon className="h-6 w-6" />
-                  </div>
-                  <span className="text-xs font-label text-on-surface-variant font-bold uppercase tracking-wider bg-surface-container-high px-3 py-1 rounded-full">
-                    {folder.notes.length} {folder.notes.length === 1 ? "note" : "notes"}
-                  </span>
-                </div>
-                <h3 className="font-serif text-2xl font-bold text-on-surface mb-2 group-hover:text-primary transition-colors">{folder.name}</h3>
-                <div className="flex items-center gap-2 text-primary font-label text-sm mt-3">
-                  Open folder <ChevronRight className="h-4 w-4" />
-                </div>
+                <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 font-headline ${locked ? "bg-surface-container text-on-surface-variant/60" : "bg-primary/10 text-primary"}`}>
+                  {n.number}
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className={`block text-sm font-semibold leading-snug ${locked ? "text-on-surface-variant" : "text-on-surface"}`}>{n.title}</span>
+                  {n.summary && !locked && <span className="block text-xs text-on-surface-variant line-clamp-1 mt-0.5">{n.summary}</span>}
+                </span>
+                {restricted &&
+                  (locked ? (
+                    <span className="flex items-center gap-1 text-[10px] font-extrabold text-primary bg-primary/10 px-2 py-1 rounded-full"><Lock className="w-3 h-3" /> Pro</span>
+                  ) : n.number <= FREE_TOPICS && !proOn ? (
+                    <span className="text-[10px] font-bold text-green-700 bg-green-100 px-2 py-1 rounded-full">Free</span>
+                  ) : null)}
               </button>
             );
           })}
 
-        {!loading && visibleFolders.length === 0 && (
-          <div className="text-center py-20 col-span-full">
-            <p className="text-on-surface-variant/50 font-serif italic text-lg">No courses or notes match your search.</p>
-          </div>
+        {!loading && q && shown.length === 0 && notes.length > 0 && (
+          <p className="text-center py-10 text-on-surface-variant font-serif italic">No topics match your search.</p>
         )}
       </div>
-
-      {/* Folder contents */}
-      {current && (
-        <div className="fixed inset-0 z-[10001] flex items-end sm:items-center justify-center sm:p-6 animate-in fade-in duration-200">
-          <div onClick={() => setOpenFolder(null)} className="absolute inset-0 bg-black/60 cursor-pointer" />
-          <div className="relative bg-surface-container-low border border-outline-variant/10 w-full sm:max-w-2xl p-5 sm:p-6 rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col max-h-[85dvh] pb-[calc(env(safe-area-inset-bottom)+1.25rem)] animate-in slide-in-from-bottom-8 duration-200">
-            <div className="flex justify-between items-center pb-4 border-b border-outline-variant/10 mb-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
-                  <FolderOpen className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-serif text-xl sm:text-2xl font-bold text-on-surface truncate">{current.name}</h3>
-                  <p className="text-xs text-on-surface-variant font-label uppercase tracking-wider">
-                    {current.notes.length} {current.notes.length === 1 ? "note" : "notes"}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setOpenFolder(null)}
-                aria-label="Close folder"
-                className="w-10 h-10 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant shrink-0"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto overscroll-contain space-y-3 pr-1">
-              {current.notes.length === 0 && (
-                <div className="text-center py-12 text-on-surface-variant">
-                  <Folder className="h-10 w-10 mx-auto mb-3 opacity-40" />
-                  <p className="font-serif italic text-lg">No notes in this folder yet.</p>
-                  <p className="text-sm mt-1">Notes added by the Legal Mouse team will appear here.</p>
-                </div>
-              )}
-              {current.notes
-                .filter((n) => !q || current.name.toLowerCase().includes(q) || n.title.toLowerCase().includes(q))
-                .map((note) => (
-                  <div
-                    key={note.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-surface-container border border-outline-variant/10"
-                  >
-                    <div className="flex items-start gap-3 flex-1 min-w-0">
-                      <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0 mt-0.5">
-                        <FileText className="h-5 w-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className="font-bold text-on-surface text-base mb-1">{note.title}</h4>
-                        {note.summary && <p className="text-xs text-on-surface-variant leading-relaxed line-clamp-3">{note.summary}</p>}
-                      </div>
-                    </div>
-                    {note.file_url && (
-                      <button
-                        onClick={() => setActiveViewerDoc({ title: note.title, fileUrl: note.file_url! })}
-                        className="shrink-0 self-end sm:self-center bg-primary hover:bg-primary-container text-white text-xs font-bold px-4 py-2.5 rounded-lg transition-colors"
-                      >
-                        View Notes
-                      </button>
-                    )}
-                  </div>
-                ))}
-            </div>
-          </div>
-        </div>
-      )}
 
       {activeViewerDoc && (
         <DocumentViewerModal

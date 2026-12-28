@@ -90,7 +90,7 @@ export default function ContributionsReview() {
               >
                 <option value="" disabled>Choose a folder…</option>
                 {NOTE_FOLDERS.map((f) => (
-                  <option key={f.slug} value={f.slug}>{f.name}</option>
+                  <option key={f.slug} value={f.slug}>{f.label || f.name}</option>
                 ))}
               </select>
             </label>

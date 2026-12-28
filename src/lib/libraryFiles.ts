@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { refreshPro, showLimit, type LimitDetail } from "@/lib/proClient";
+import { showLocked, type LockedDetail } from "@/lib/coursesClient";
 
 export type FileMode = "view" | "download";
 
@@ -19,6 +20,10 @@ export async function getLibraryFileUrl(url: string, mode: FileMode = "view"): P
     const data = await res.json().catch(() => ({}));
     if (res.status === 402) {
       showLimit(data as LimitDetail);
+      return null;
+    }
+    if (res.status === 403 && (data as LockedDetail).locked) {
+      showLocked(data as LockedDetail);
       return null;
     }
     if (res.status === 401) {
