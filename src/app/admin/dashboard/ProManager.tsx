@@ -47,7 +47,12 @@ export default function ProManager() {
   const soon = active.filter((m) => Date.parse(m.expires_at) - now < 7 * 86_400_000);
   const monthStart = new Date(new Date(now).getFullYear(), new Date(now).getMonth(), 1).getTime();
   const thisMonth = payments.filter((p) => Date.parse(p.created_at) >= monthStart).reduce((t, p) => t + p.amount_kobo, 0);
-  const list = tab === "soon" ? soon : active;
+  const [find, setFind] = useState("");
+  const f = find.trim().toLowerCase();
+  const hit = (x: { email: string; student_id: string; name?: string }) =>
+    !f || x.email.toLowerCase().includes(f) || x.student_id.toLowerCase().includes(f) || (x.name || "").toLowerCase().includes(f);
+  const list = (tab === "soon" ? soon : active).filter(hit);
+  const paymentList = payments.filter(hit);
 
   async function give(e: React.FormEvent) {
     e.preventDefault();
@@ -94,6 +99,13 @@ export default function ProManager() {
           {tabBtn("payments", "Payments")}
         </div>
 
+        <input
+          value={find}
+          onChange={(e) => setFind(e.target.value)}
+          placeholder="Search by name, email or student ID"
+          className="mt-3 w-full bg-surface-container border border-outline-variant/30 rounded-xl px-3.5 py-2.5 text-sm text-on-surface outline-none focus:border-primary"
+        />
+
         {members === null && <p className="mt-4 text-sm text-on-surface-variant flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading…</p>}
 
         {members !== null && tab !== "payments" && (
@@ -106,6 +118,7 @@ export default function ProManager() {
                   <div className="flex-1 min-w-[10rem]">
                     <b className="block text-sm text-on-surface truncate">{m.name || m.email}</b>
                     <span className="block text-xs text-on-surface-variant truncate">
+                      {m.student_id ? `${m.student_id} · ` : ""}
                       {m.name ? `${m.email} · ` : ""}
                       {m.source === "paystack" ? `${m.plan === "yearly" ? "Yearly" : "Monthly"} · paid with Paystack` : m.note || "Given by admin"}
                     </span>
@@ -135,12 +148,12 @@ export default function ProManager() {
 
         {members !== null && tab === "payments" && (
           <div className="divide-y divide-outline-variant/10">
-            {payments.length === 0 && <p className="py-4 text-sm text-on-surface-variant">No payments yet.</p>}
-            {payments.map((p) => (
+            {paymentList.length === 0 && <p className="py-4 text-sm text-on-surface-variant">{f ? "No payments match." : "No payments yet."}</p>}
+            {paymentList.map((p) => (
               <div key={p.reference} className="py-3 flex items-center gap-3 text-sm">
                 <div className="flex-1 min-w-0">
                   <b className="block text-on-surface truncate">{p.email}</b>
-                  <span className="block text-xs text-on-surface-variant truncate">{p.plan === "yearly" ? "Yearly" : "Monthly"} · {date(p.created_at)} · {p.reference}</span>
+                  <span className="block text-xs text-on-surface-variant truncate">{p.student_id ? `${p.student_id} · ` : ""}{p.plan === "yearly" ? "Yearly" : "Monthly"} · {date(p.created_at)} · {p.reference}</span>
                 </div>
                 <b className="text-on-surface">{naira(p.amount_kobo)}</b>
               </div>
@@ -154,8 +167,8 @@ export default function ProManager() {
         <p className="text-sm text-on-surface-variant mt-1">For ambassadors, helpers or anyone who paid another way. It adds on top of any Pro they have.</p>
         <form onSubmit={give} className="mt-4 space-y-3">
           <label className="block">
-            <span className="block text-xs font-bold text-on-surface-variant mb-1.5">Their Legal Mouse email</span>
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="student@example.com"
+            <span className="block text-xs font-bold text-on-surface-variant mb-1.5">Their Legal Mouse email or student ID</span>
+            <input required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="student@example.com or LM00001"
               className="w-full bg-surface-container border border-outline-variant/30 rounded-xl px-3.5 py-3 text-sm text-on-surface outline-none focus:border-primary" />
           </label>
           <div className="flex gap-3">

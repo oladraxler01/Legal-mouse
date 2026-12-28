@@ -14,16 +14,22 @@ async function guard() {
 const MISSING = "Run the Pro SQL in Supabase first (file 20261226_pro.sql).";
 const friendly = (m?: string) => (m && /pro_access|pro_payments|grant_pro/i.test(m) && /does not exist|schema cache|not find/i.test(m) ? MISSING : m || "Something went wrong.");
 
-export type ProMember = { user_id: string; email: string; name: string; expires_at: string; plan: string | null; source: string; note: string | null };
-export type ProPayment = { reference: string; email: string; plan: string; amount_kobo: number; created_at: string };
+export type ProMember = { user_id: string; email: string; name: string; student_id: string; expires_at: string; plan: string | null; source: string; note: string | null };
+export type ProPayment = { reference: string; email: string; student_id: string; plan: string; amount_kobo: number; created_at: string };
 
 async function people(db: ReturnType<typeof getAdminSupabase>) {
-  const map = new Map<string, { email: string; name: string }>();
+  const map = new Map<string, { email: string; name: string; student_id: string }>();
   for (let page = 1; page <= 20; page++) {
     const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) break;
-    for (const u of data.users) map.set(u.id, { email: u.email || "", name: (u.user_metadata?.full_name as string) || "" });
+    for (const u of data.users) map.set(u.id, { email: u.email || "", name: (u.user_metadata?.full_name as string) || "", student_id: "" });
     if (data.users.length < 1000) break;
+  }
+  // Student IDs (LM00001); missing until the student ID SQL has been run.
+  const { data: ids } = await db.from("profiles").select("id, student_id").not("student_id", "is", null).limit(100000);
+  for (const r of (ids ?? []) as { id: string; student_id: string }[]) {
+    const p = map.get(r.id);
+    if (p) p.student_id = r.student_id;
   }
   return map;
 }
@@ -37,8 +43,8 @@ export async function listProAction(): Promise<{ members: ProMember[]; payments:
     ]);
     if (a.error || p.error) return { members: [], payments: [], error: friendly(a.error?.message || p.error?.message) };
     const who = await people(db);
-    const members = (a.data ?? []).map((r) => ({ ...r, email: who.get(r.user_id)?.email || "(deleted account)", name: who.get(r.user_id)?.name || "" })) as ProMember[];
-    const payments = (p.data ?? []).map((r) => ({ ...r, email: who.get(r.user_id)?.email || "(deleted account)" })) as ProPayment[];
+    const members = (a.data ?? []).map((r) => ({ ...r, email: who.get(r.user_id)?.email || "(deleted account)", name: who.get(r.user_id)?.name || "", student_id: who.get(r.user_id)?.student_id || "" })) as ProMember[];
+    const payments = (p.data ?? []).map((r) => ({ ...r, email: who.get(r.user_id)?.email || "(deleted account)", student_id: who.get(r.user_id)?.student_id || "" })) as ProPayment[];
     return { members, payments };
   } catch (e) {
     return { members: [], payments: [], error: friendly((e as Error).message) };
@@ -50,10 +56,11 @@ export async function giveProAction(email: string, months: number, note: string)
   try {
     const db = await guard();
     const target = email.trim().toLowerCase();
-    if (!target.includes("@")) return { error: "Enter the person's email." };
+    const byId = /^lm\d+$/.test(target);
+    if (!byId && !target.includes("@")) return { error: "Enter the person's email or student ID (LM00001)." };
     const who = await people(db);
-    const id = [...who.entries()].find(([, v]) => v.email.toLowerCase() === target)?.[0];
-    if (!id) return { error: "No Legal Mouse account uses that email." };
+    const id = [...who.entries()].find(([, v]) => (byId ? v.student_id.toLowerCase() === target : v.email.toLowerCase() === target))?.[0];
+    if (!id) return { error: byId ? "No student has that ID." : "No Legal Mouse account uses that email." };
     const m = Math.max(1, Math.min(36, Math.floor(Number(months) || 1)));
     return { until: await grantPro(db, id, m, null, "admin", note.trim().slice(0, 120) || "Given by admin") };
   } catch (e) {

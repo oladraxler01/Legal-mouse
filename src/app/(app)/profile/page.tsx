@@ -27,6 +27,7 @@ import Link from "next/link";
 
 interface Profile {
   id: string;
+  student_id?: string | null;
   full_name: string;
   role: string;
   year_of_study: string;
@@ -53,6 +54,7 @@ const YEARS = ['Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Postgraduate']
 
 interface DbProfile {
   id: string;
+  student_id?: string | null;
   full_name: string | null;
   role: string | null;
   year_of_study: string | null;
@@ -318,6 +320,11 @@ export default function ProfilePage() {
                   <h2 className="font-headline text-3xl font-bold mb-2 flex items-center gap-3 flex-wrap">{profile.full_name} <ProTag className="text-xs px-2.5 py-1" /></h2>
                   <p className="text-white/60 font-body mb-6">{userEmail}</p>
                   <div className="flex flex-wrap justify-center md:justify-start gap-3">
+                    {profile.student_id && (
+                      <span className="bg-white text-primary text-xs font-extrabold tracking-wider px-4 py-1.5 rounded-full font-mono" title="Your Legal Mouse student ID">
+                        {profile.student_id}
+                      </span>
+                    )}
                     <span className="bg-primary/30 text-white text-xs font-bold uppercase tracking-wider px-4 py-1.5 rounded-full border border-white/10">
                       {profile.role}
                     </span>
