@@ -3,7 +3,9 @@
 import { cookies } from "next/headers";
 import { ADMIN_COOKIE, verifyAdminToken } from "@/lib/adminSession";
 import { getAdminSupabase } from "@/lib/supabaseAdmin";
-import { baseCode } from "@/lib/race";
+import { RACE_ENDS_LABEL, RACE_PRIZES, SITE_URL, baseCode, naira, refLink } from "@/lib/race";
+import { emailConfigured, sendEmail } from "@/lib/email";
+import { raceAmbassadorEmail } from "@/lib/emailTemplates";
 
 type DB = ReturnType<typeof getAdminSupabase>;
 
@@ -83,7 +85,7 @@ async function restoreAccess(db: DB, userId: string) {
 }
 
 async function approve(db: DB, userId: string, school: string | null, source: "applied" | "admin") {
-  const { data: cur } = await db.from("race_ambassadors").select("code, school").eq("user_id", userId).maybeSingle();
+  const { data: cur } = await db.from("race_ambassadors").select("code, school, status").eq("user_id", userId).maybeSingle();
   const sch = (school ?? (cur?.school as string) ?? "").trim();
   if (!sch) throw new Error("Pick a school first.");
   const code = (cur?.code as string) || (await freeCode(db, await nameOf(db, userId), sch));
@@ -97,7 +99,32 @@ async function approve(db: DB, userId: string, school: string | null, source: "a
   } catch (e) {
     console.error("Campus Race: couldn't restore app access for", userId, (e as Error).message);
   }
+  // Welcome email, only the first time they become an ambassador (not when a paused code is resumed).
+  if (cur?.status !== "approved" && cur?.status !== "paused") await sendWelcome(db, userId, sch, code);
   return code;
+}
+
+async function sendWelcome(db: DB, userId: string, school: string, code: string) {
+  if (!emailConfigured()) return;
+  try {
+    const { data } = await db.auth.admin.getUserById(userId);
+    const to = data.user?.email;
+    if (!to) return;
+    const mail = raceAmbassadorEmail({
+      name: await nameOf(db, userId),
+      school,
+      code,
+      link: refLink(code),
+      racePage: `${SITE_URL}/race`,
+      installPage: `${SITE_URL}/install`,
+      endsLabel: RACE_ENDS_LABEL,
+      prizes: RACE_PRIZES.map(naira),
+    });
+    const r = await sendEmail({ to, ...mail });
+    if (!r.ok) console.error("Campus Race: welcome email failed", r.error);
+  } catch (e) {
+    console.error("Campus Race: welcome email failed", (e as Error).message);
+  }
 }
 
 export async function approveApplicationAction(userId: string): Promise<{ error?: string; code?: string }> {

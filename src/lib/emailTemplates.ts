@@ -7,7 +7,7 @@ const firstName = (n: string) => esc((n || "").trim().split(/\s+/)[0] || "there"
 const PURPLE = "#6e00c1";
 const font = "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
 
-function layout(preheader: string, body: string) {
+function layout(preheader: string, body: string, opts: { tag?: string; why?: string } = {}) {
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Legal Mouse</title></head>
 <body style="margin:0;padding:0;background:#f4f1f8;${font}">
@@ -18,14 +18,14 @@ function layout(preheader: string, body: string) {
   <tr><td style="background:${PURPLE};background-image:linear-gradient(135deg,#2a0a4a 0%,#4b1080 55%,#7f22ce 100%);padding:30px 36px">
     <table role="presentation" width="100%"><tr>
       <td style="${font}color:#ffffff;font-size:22px;font-weight:800;letter-spacing:-.3px">&#9878;&#65039; Legal Mouse</td>
-      <td align="right" style="${font}color:#e9d5ff;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase">Early access</td>
+      <td align="right" style="${font}color:#e9d5ff;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase">${opts.tag || "Early access"}</td>
     </tr></table>
   </td></tr>
   ${body}
   <tr><td style="padding:24px 36px 30px;border-top:1px solid #eee7f5">
     <p style="${font}margin:0 0 6px;color:#1f1b24;font-size:14px;font-weight:700">The Legal Mouse Team</p>
     <p style="${font}margin:0 0 14px;color:#6b6475;font-size:13px;line-height:1.5">Built for Nigerian law students, by people who've been there.</p>
-    <p style="${font}margin:0;color:#9a93a3;font-size:11px;line-height:1.5">You're receiving this because you joined the Legal Mouse waitlist at <a href="${SITE_URL}/waitlist" style="color:#9a93a3">${SITE_URL.replace(/^https?:\/\//, "")}</a>. If this wasn't you, you can ignore this email, or reply and we'll remove you.</p>
+    <p style="${font}margin:0;color:#9a93a3;font-size:11px;line-height:1.5">${opts.why ? esc(opts.why) : `You're receiving this because you joined the Legal Mouse waitlist at <a href="${SITE_URL}/waitlist" style="color:#9a93a3">${SITE_URL.replace(/^https?:\/\//, "")}</a>. If this wasn't you, you can ignore this email, or reply and we'll remove you.`}</p>
   </td></tr>
 </table>
 <p style="${font}color:#9a93a3;font-size:11px;margin:16px 0 0">&copy; ${new Date().getFullYear()} Legal Mouse</p>
@@ -117,5 +117,59 @@ export function accessInviteEmail(p: { name: string; link: string }) {
     subject: "Your Legal Mouse access is ready 🚀",
     html: layout("Your wait is over: create your Legal Mouse account.", body),
     text: `You're in, ${(p.name || "").split(" ")[0] || "there"}!\n\nYour Legal Mouse account is ready to be created. Use your personal invite link (please don't share it):\n${p.link}\n\nThe Legal Mouse Team`,
+  };
+}
+
+/** Sent when an admin approves or adds a Campus Race ambassador. */
+export function raceAmbassadorEmail(p: { name: string; school: string; code: string; link: string; racePage: string; installPage: string; endsLabel: string; prizes: string[] }) {
+  const share = `https://wa.me/?text=${encodeURIComponent(`Legal Mouse is the study app for Nigerian law students: summary notes, cases, statutes and an AI legal assistant. Join with my link: ${p.link}`)}`;
+  const steps = [
+    ["Open your link", `They open <b style="color:#1f1b24">${esc(p.link.replace(/^https?:\/\//, ""))}</b> on their phone, or scan the QR code on your flyer.`],
+    ["Sign up", "Your code is added for them automatically. No app store needed."],
+    ["Add to Home Screen", "<b style=\"color:#1f1b24\">iPhone:</b> in Safari, tap Share, then Add to Home Screen.<br><b style=\"color:#1f1b24\">Android:</b> in Chrome, tap the menu (3 dots), then Install app or Add to Home screen."],
+    ["Open the app", "They count for you once they open Legal Mouse for the first time."],
+  ];
+  const body = `
+  <tr><td style="padding:36px 36px 8px">
+    <p style="${font}margin:0 0 6px;color:${PURPLE};font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Campus Race</p>
+    <h1 style="${font}margin:0 0 14px;color:#1f1b24;font-size:28px;line-height:1.2;font-weight:800">You're a Campus Ambassador, ${firstName(p.name)}</h1>
+    <p style="${font}margin:0 0 22px;color:#4a4453;font-size:15px;line-height:1.65">You're now a Legal Mouse ambassador for <b style="color:#1f1b24">${esc(p.school)}</b>. Share your link with law students in your school. The top 3 ambassadors on ${esc(p.endsLabel)} win <b style="color:#1f1b24">${p.prizes.map(esc).join(", ")}</b>.</p>
+  </td></tr>
+  <tr><td style="padding:0 36px 8px">
+    <table role="presentation" width="100%" style="background:#f6efff;border:1.5px dashed #d9bdf6;border-radius:16px"><tr><td style="padding:20px 22px">
+      <p style="${font}margin:0;color:#6b6475;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Your code</p>
+      <p style="${font}margin:4px 0 2px;color:${PURPLE};font-size:30px;font-weight:800;letter-spacing:.5px">${esc(p.code)}</p>
+      <a href="${p.link}" style="${font}color:#4a4453;font-size:14px;text-decoration:none">${esc(p.link.replace(/^https?:\/\//, ""))}</a>
+    </td></tr></table>
+  </td></tr>
+  <tr><td style="padding:18px 36px 6px">
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+      <td style="padding-right:10px">${button(share, "Share on WhatsApp")}</td>
+      <td><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:12px;border:1.5px solid ${PURPLE}"><a href="${p.racePage}" style="${font}display:inline-block;padding:12.5px 22px;color:${PURPLE};font-size:15px;font-weight:700;text-decoration:none">My rank and flyer</a></td></tr></table></td>
+    </tr></table>
+  </td></tr>
+  <tr><td style="padding:22px 36px 4px">
+    <p style="${font}margin:0 0 12px;color:#1f1b24;font-size:16px;font-weight:700">How your classmates get the app</p>
+    ${steps
+      .map(
+        ([t, d], i) => `<table role="presentation" width="100%" style="margin:0 0 12px"><tr>
+      <td width="38" valign="top"><div style="${font}width:26px;height:26px;border-radius:13px;background:${PURPLE};color:#fff;font-size:13px;font-weight:700;text-align:center;line-height:26px">${i + 1}</div></td>
+      <td style="${font}color:#4a4453;font-size:14px;line-height:1.55"><b style="color:#1f1b24">${t}</b><br>${d}</td></tr></table>`
+      )
+      .join("")}
+    <p style="${font}margin:4px 0 0;color:#6b6475;font-size:13px">Step-by-step pictures: <a href="${p.installPage}" style="color:${PURPLE}">${esc(p.installPage.replace(/^https?:\/\//, ""))}</a></p>
+  </td></tr>
+  <tr><td style="padding:18px 36px 30px">
+    <table role="presentation" width="100%" style="background:#fff8e6;border-radius:12px"><tr><td style="${font}padding:14px 16px;color:#6b5a2e;font-size:13px;line-height:1.55">
+      <b style="color:#1f1b24">Fair play.</b> Only invite real law students. Fake or repeated sign-ups are removed and can cost you your place.
+    </td></tr></table>
+  </td></tr>`;
+  return {
+    subject: `You're the Legal Mouse ambassador for ${p.school.replace(/^.*\(([^)]+)\)\s*$/, "$1")}. Your code is ${p.code}`,
+    html: layout(`Your code is ${p.code}. Share it with law students in your school.`, body, {
+      tag: "Campus Race",
+      why: "You're receiving this because you were made a Legal Mouse Campus Race ambassador. If this wasn't you, reply and we'll remove you.",
+    }),
+    text: `You're a Campus Ambassador, ${(p.name || "").split(" ")[0] || "there"}!\n\nYou're now a Legal Mouse ambassador for ${p.school}. The top 3 ambassadors on ${p.endsLabel} win ${p.prizes.join(", ")}.\n\nYour code: ${p.code}\nYour link: ${p.link}\n\nHow your classmates get the app:\n1. Open your link on their phone, or scan the QR code on your flyer.\n2. Sign up. Your code is added automatically.\n3. Add to Home Screen. iPhone: Safari > Share > Add to Home Screen. Android: Chrome > menu > Install app.\n4. Open the app. They count for you once they open it.\n\nSee your rank and get your flyer: ${p.racePage}\nInstall guide: ${p.installPage}\n\nOnly invite real law students. Fake sign-ups are removed.\n\nThe Legal Mouse Team`,
   };
 }
