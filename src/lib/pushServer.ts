@@ -86,7 +86,7 @@ export function lagosNow() {
 }
 
 /** Turns an in-app notification row into the text shown on the phone. */
-export function payloadFor(n: { type: string; body: string; actor_name: string | null; link: string | null; id: string }): { pref: PrefKey; payload: PushPayload } {
+export function payloadFor(n: { type: string; body: string; actor_name: string | null; link: string | null; id: string }): { pref: PrefKey | null; payload: PushPayload } {
   const actor = n.actor_name || "Someone";
   const url = n.link || "/dashboard";
   const quoteAt = n.body.indexOf(" “");
@@ -100,6 +100,19 @@ export function payloadFor(n: { type: string; body: string; actor_name: string |
     }
     case "join_request":
       return { pref: "join_requests", payload: { title: `${actor} ${n.body}`, body: "Tap to let them in.", url, tag: `join-${n.id}` } };
+    case "race": {
+      // Sent once, when someone becomes an ambassador, so it ignores the alert settings (pref null).
+      const code = n.body.match(/code is ([A-Z0-9-]+)/)?.[1];
+      return {
+        pref: null,
+        payload: {
+          title: "You're a Campus Ambassador",
+          body: code ? `Your code is ${code}. Tap to see your rank and share your link.` : "Tap to see your code and your rank.",
+          url: "/race",
+          tag: "race",
+        },
+      };
+    }
     case "join_accepted":
       return { pref: "join_requests", payload: { title: `${actor} ${n.body}`, body: "Tap to open the group chat.", url, tag: url } };
     default: {

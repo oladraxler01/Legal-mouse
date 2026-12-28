@@ -25,8 +25,8 @@ export async function POST(req: Request) {
   if (!n) return Response.json({ skipped: "already sent or not found" });
 
   const { pref, payload } = payloadFor(n);
-  const prefs = await getPrefs(n.user_id);
-  if (!prefs[pref]) return Response.json({ skipped: "turned off" });
+  const prefs = pref ? await getPrefs(n.user_id) : null;
+  if (pref && prefs && !prefs[pref]) return Response.json({ skipped: "turned off" });
 
   const sent = await sendPushToUser(n.user_id, payload);
   return Response.json({ sent });
