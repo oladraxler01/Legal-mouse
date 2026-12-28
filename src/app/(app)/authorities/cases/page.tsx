@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, Search, Scale, ExternalLink, PlaySquare, X } from "lucide-react";
+import { ArrowLeft, ArrowDownToLine, Search, Scale, ExternalLink, PlaySquare, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { createClient } from "@/lib/supabase";
-import { downloadLibraryFile, useLibraryFileUrl } from "@/lib/libraryFiles";
+import { saveLibraryFileOffline, useLibraryFileUrl } from "@/lib/libraryFiles";
 import { COURSES } from "@/lib/courses";
 import { useMyCourses } from "@/lib/coursesClient";
 
@@ -58,7 +58,7 @@ export default function CasesAuthorityPage() {
 
   // Courses that have cases; the student's own courses come first.
   const myCourses = useMyCourses();
-  const mineNames = new Set(COURSES.filter((c) => myCourses?.mine.includes(c.slug)).map((c) => c.name));
+  const mineNames = new Set(COURSES.filter((c) => myCourses?.mine?.includes(c.slug)).map((c) => c.name));
   const byCourse = (x: string, y: string) =>
     Number(mineNames.has(y)) - Number(mineNames.has(x)) || Number(x === "Uncategorized") - Number(y === "Uncategorized") || x.localeCompare(y);
   const availableCategories = Array.from(
@@ -268,10 +268,10 @@ export default function CasesAuthorityPage() {
               <div className="p-4 bg-surface-container-high flex justify-between items-center text-xs font-label">
                 <span className="text-on-surface-variant">Source: Legal Mouse Authorities Hub</span>
                 <button
-                  onClick={() => downloadLibraryFile(selectedCase.file_url)}
+                  onClick={() => saveLibraryFileOffline(selectedCase.file_url, { title: selectedCase.title, kind: "case", detail: selectedCase.sub_type ? `${selectedCase.sub_type} · Case` : "Case" })}
                   className="text-primary hover:underline font-bold flex items-center gap-1 cursor-pointer"
                 >
-                  <ExternalLink className="h-3 w-3" /> Download
+                  <ArrowDownToLine className="h-3.5 w-3.5" /> Save offline
                 </button>
               </div>
             </motion.div>

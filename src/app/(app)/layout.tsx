@@ -9,6 +9,8 @@ import AmbassadorGuard from "@/components/pwa/AmbassadorGuard";
 import LimitSheet from "@/components/pro/LimitSheet";
 import CourseLockSheet from "@/components/courses/CourseLockSheet";
 import CourseGuard from "@/components/courses/CourseGuard";
+import SavedToast from "@/components/offline/SavedToast";
+import ProfileSheet from "@/components/community/ProfileSheet";
 
 export default function AppLayout({
   children,
@@ -31,6 +33,8 @@ export default function AppLayout({
       <LimitSheet />
       <CourseLockSheet />
       <CourseGuard />
+      <SavedToast />
+      <ProfileSheet />
     </div>
   );
 }

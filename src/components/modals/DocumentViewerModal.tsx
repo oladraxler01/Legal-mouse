@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { X, ExternalLink, Scale, Book, FileText, Download } from "lucide-react";
+import { X, ExternalLink, Scale, Book, FileText, Download, ArrowDownToLine } from "lucide-react";
 import { motion } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { recordActivity, type ActivityKind } from "@/lib/activity";
 import UsageMeter from "@/components/pro/UsageMeter";
-import { downloadLibraryFile, openLibraryFileInNewTab, useLibraryFileUrl } from "@/lib/libraryFiles";
+import { downloadTemplateFile, openLibraryFileInNewTab, saveLibraryFileOffline, useLibraryFileUrl } from "@/lib/libraryFiles";
 
 interface DocumentViewerModalProps {
   isOpen: boolean;
@@ -16,6 +16,8 @@ interface DocumentViewerModalProps {
   resourceType?: "Scale" | "Book" | "FileText" | "default";
   /** What kind of item this is, for activity tracking. Defaults to a guess from the current page. */
   activity?: { kind: ActivityKind; subtitle?: string | null };
+  /** Shown under the title in My Downloads, e.g. "Criminal Law · Topic 2". */
+  detail?: string;
 }
 
 export default function DocumentViewerModal({
@@ -25,15 +27,14 @@ export default function DocumentViewerModal({
   fileUrl,
   resourceType = "default",
   activity,
+  detail,
 }: DocumentViewerModalProps) {
   // Library files are private: get a short-lived link (counts toward the daily fair-use cap).
   const signed = useLibraryFileUrl(fileUrl, isOpen, onClose);
 
   // Record what was opened, for "Continue learning", streaks and profile stats.
   const pathname = usePathname();
-  useEffect(() => {
-    if (!isOpen || !fileUrl) return;
-    const kind: ActivityKind = activity?.kind ?? (pathname.startsWith("/notes")
+  const kind: ActivityKind = activity?.kind ?? (pathname.startsWith("/notes")
       ? "note"
       : pathname.startsWith("/authorities/cases")
       ? "case"
@@ -42,6 +43,8 @@ export default function DocumentViewerModal({
       : pathname.startsWith("/authorities")
       ? "statute"
       : "template");
+  useEffect(() => {
+    if (!isOpen || !fileUrl) return;
     const section = { note: "Summary Notes", case: "Case law", dictionary: "Black's Law Dictionary", statute: "Statutes", template: "Templates" }[kind as string];
     recordActivity({ kind, title, subtitle: activity?.subtitle ?? section, href: activity ? undefined : pathname, fileUrl, itemKey: fileUrl });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -162,13 +165,29 @@ export default function DocumentViewerModal({
             Open full screen
           </button>
           <div className="flex flex-col items-end gap-0.5">
-            <button
-              onClick={() => downloadLibraryFile(fileUrl)}
-              className="text-primary hover:underline font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download
-            </button>
+            {kind === "template" ? (
+              <button
+                onClick={() => downloadTemplateFile(fileUrl)}
+                className="text-primary hover:underline font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download
+              </button>
+            ) : (
+              <button
+                onClick={() =>
+                  saveLibraryFileOffline(fileUrl, {
+                    title,
+                    kind: kind === "note" ? "note" : kind === "case" ? "case" : kind === "dictionary" ? "dictionary" : "statute",
+                    detail: detail ?? activity?.subtitle ?? undefined,
+                  })
+                }
+                className="text-primary hover:underline font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <ArrowDownToLine className="h-3.5 w-3.5" />
+                Save offline
+              </button>
+            )}
             <UsageMeter feature="downloads" className="!text-right" />
           </div>
         </div>

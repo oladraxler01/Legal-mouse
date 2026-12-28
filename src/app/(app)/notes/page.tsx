@@ -22,7 +22,7 @@ export default function NotesPage() {
   const [loading, setLoading] = useState(true);
   const [active, setActive] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeViewerDoc, setActiveViewerDoc] = useState<{ title: string; fileUrl: string } | null>(null);
+  const [activeViewerDoc, setActiveViewerDoc] = useState<{ title: string; fileUrl: string; detail?: string } | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -64,7 +64,7 @@ export default function NotesPage() {
 
   const open = (n: NoteItem & { number: number }) => {
     if (restricted && n.number > FREE_TOPICS && !proOn) return showLocked({ locked: "pro", course: current!.slug });
-    if (n.file_url) setActiveViewerDoc({ title: n.title, fileUrl: n.file_url });
+    if (n.file_url) setActiveViewerDoc({ title: n.title, fileUrl: n.file_url, detail: `${current!.name} · Topic ${n.number}` });
   };
 
   return (
@@ -164,6 +164,7 @@ export default function NotesPage() {
           onClose={() => setActiveViewerDoc(null)}
           title={activeViewerDoc.title}
           fileUrl={activeViewerDoc.fileUrl}
+          detail={activeViewerDoc.detail}
           resourceType="FileText"
         />
       )}

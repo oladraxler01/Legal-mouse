@@ -2,11 +2,11 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, Search, FileText, ExternalLink, Download } from "lucide-react";
+import { ArrowLeft, Search, FileText, ExternalLink, ArrowDownToLine } from "lucide-react";
 import { AnimatePresence } from "framer-motion";
 import { createClient } from "@/lib/supabase";
 import DocumentViewerModal from "@/components/modals/DocumentViewerModal";
-import { downloadLibraryFile } from "@/lib/libraryFiles";
+import { saveLibraryFileOffline } from "@/lib/libraryFiles";
 
 export interface Statute {
   id: string;
@@ -130,12 +130,12 @@ export default function StatutesClient({ initialStatutes = [] }: StatutesClientP
                         <div className="flex items-center gap-3 self-end sm:self-center">
                           {/* Downloads count toward the weekly allowance */}
                           <button
-                            onClick={() => downloadLibraryFile(statute.file_url)}
+                            onClick={() => saveLibraryFileOffline(statute.file_url, { title: statute.title, kind: "statute", detail: "Statute" })}
                             className="flex items-center gap-2 text-primary font-label font-bold text-sm bg-primary/10 hover:bg-primary/20 px-4 py-2 rounded-lg transition-colors cursor-pointer"
-                            title={`Download ${statute.title}`}
+                            title={`Save ${statute.title} offline`}
                           >
-                            <Download className="h-4 w-4" />
-                            Download
+                            <ArrowDownToLine className="h-4 w-4" />
+                            Save offline
                           </button>
                           {/* In-app document viewer modal preview */}
                           <button

@@ -1,4 +1,5 @@
 "use client";
+import { ProfileName } from "@/components/community/ProfileSheet";
 
 import { useState, useEffect } from "react";
 import { ArrowLeft, ArrowUp, CheckCircle, Trash2 } from "lucide-react";
@@ -200,7 +201,7 @@ export default function QuestionDetailPage() {
             <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold shadow-inner">
               {question.author.avatar_initial}
             </div>
-            <span className="font-medium text-on-surface">{question.author.name}</span>
+            <ProfileName userId={question.author_id} className="font-medium text-on-surface">{question.author.name}</ProfileName>
             <span className="text-xs text-on-surface-variant/60">{timeAgo(question.created_at)}</span>
             {me && question.author_id === me && (
               <button onClick={deleteQuestion} className="ml-2 inline-flex items-center gap-1 text-xs font-bold text-red-600 hover:underline">
@@ -274,7 +275,7 @@ export default function QuestionDetailPage() {
                       </div>
                       <div>
                         <div className="font-bold flex items-center gap-2 uppercase tracking-wide text-sm text-on-surface">
-                          {answer.author.name}
+                          <ProfileName userId={answer.author_id}>{answer.author.name}</ProfileName>
                           {answer.is_accepted && (
                             <span className="inline-flex items-center gap-1 normal-case tracking-normal text-xs text-green-500">
                               <CheckCircle className="h-4 w-4" /> Best answer

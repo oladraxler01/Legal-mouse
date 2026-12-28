@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { refreshPro, showLimit, type LimitDetail } from "@/lib/proClient";
 import { showLocked, type LockedDetail } from "@/lib/coursesClient";
+import { currentOwner, isSavedOffline, putOffline, showToast, type OfflineMeta } from "@/lib/offlineFiles";
 
 export type FileMode = "view" | "download";
 
@@ -42,11 +43,41 @@ export async function getLibraryFileUrl(url: string, mode: FileMode = "view"): P
   }
 }
 
-/** Saves a library file (counts toward the weekly download allowance). */
-export async function downloadLibraryFile(url: string) {
+/**
+ * Saves a library file into My Downloads, inside the app (counts toward the weekly download allowance).
+ * Files are not saved to the phone itself.
+ */
+export async function saveLibraryFileOffline(url: string, meta: OfflineMeta): Promise<boolean> {
+  const owner = await currentOwner();
+  if (!owner) {
+    window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+    return false;
+  }
+  if (await isSavedOffline(owner, url).catch(() => false)) {
+    showToast("Already in My Downloads", { href: "/downloads", label: "Open" });
+    return true;
+  }
+  const signed = await getLibraryFileUrl(url, "download");
+  if (!signed) return false;
+  try {
+    const res = await fetch(signed);
+    if (!res.ok) throw new Error(String(res.status));
+    await putOffline(owner, url, meta, await res.blob());
+    showToast("Saved to My Downloads", { href: "/downloads", label: "Open" });
+    return true;
+  } catch {
+    alert("Couldn't save this file. Check your connection, or free up space on your phone, and try again.");
+    return false;
+  }
+}
+
+/** Templates are forms to fill in, so they still download to the device. */
+export async function downloadTemplateFile(url: string) {
   const signed = await getLibraryFileUrl(url, "download");
   if (signed) window.location.href = signed;
 }
+
+const OFFICE = /\.(docx?|xlsx|pptx)$/i;
 
 /** Opens a library file full screen in a new tab. */
 export async function openLibraryFileInNewTab(url: string) {
@@ -54,8 +85,10 @@ export async function openLibraryFileInNewTab(url: string) {
   const tab = window.open("", "_blank");
   const signed = await getLibraryFileUrl(url, "view");
   if (!signed) return tab?.close();
-  if (tab) tab.location.href = signed;
-  else window.location.href = signed;
+  // Word files open in a viewer instead of downloading to the phone.
+  const target = OFFICE.test(url.split("?")[0]) ? `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(signed)}` : signed;
+  if (tab) tab.location.href = target;
+  else window.location.href = target;
 }
 
 /** A short-lived link for showing a file inside the app. "blocked" means a limit was reached. */

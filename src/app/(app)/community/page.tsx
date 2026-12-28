@@ -1,4 +1,5 @@
 "use client";
+import { ProfileName } from "@/components/community/ProfileSheet";
 
 import { useState, useEffect } from "react";
 import { 
@@ -22,6 +23,7 @@ interface Topic {
 interface Question {
   id: string;
   title: string;
+  author_id: string | null;
   author: {
     name: string;
     is_top_contributor: boolean;
@@ -70,6 +72,7 @@ export default function CommunityPage() {
           created_at: q.created_at,
           tags: tags.slice(1),
           topic: { id: tags[0] || "general", name: tags[0] || "General" },
+          author_id: q.author_id,
           author: { ...authorOf(q.author_id), is_top_contributor: false },
         };
       });
@@ -229,7 +232,7 @@ export default function CommunityPage() {
                 <div className="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center text-[10px] font-bold text-on-surface">
                   {q.author.avatar_initial}
                 </div>
-                <span className="text-sm font-medium text-on-surface-variant">{q.author.name}</span>
+                <ProfileName userId={q.author_id} className="text-sm font-medium text-on-surface">{q.author.name}</ProfileName>
                 {q.author.is_top_contributor && (
                   <span className="bg-primary/20 text-primary text-[9px] font-bold uppercase px-2 py-0.5 rounded border border-primary/20">
                     Top Contributor
