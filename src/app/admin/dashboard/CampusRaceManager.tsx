@@ -3,9 +3,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { CircleCheck, Download, Flag, PauseCircle, PlayCircle, RotateCcw, Search, Trash2, UserPlus, X } from "lucide-react";
 import {
-  addByEmailAction, addToRaceAction, approveApplicationAction, declineApplicationAction, listRaceAction, listReferralsAction,
+  addByEmailAction, addToRaceAction, approveApplicationAction, approveFormApplicationAction, declineApplicationAction, declineFormApplicationAction, listFormApplicationsAction, listRaceAction, listReferralsAction,
   removeFromRaceAction, setPausedAction, setReferralRemovedAction,
-  type PassPerson, type RaceAmbassador, type RaceReferral,
+  type FormApplication, type PassPerson, type RaceAmbassador, type RaceReferral,
 } from "@/app/actions/race";
 import { LAW_SCHOOLS, RACE_ENDS_AT, RACE_ENDS_LABEL, RACE_GOAL, schoolLabel } from "@/lib/race";
 
@@ -38,6 +38,8 @@ function SchoolSelect({ value, onChange, className = "" }: { value: string; onCh
 export default function CampusRaceManager() {
   const [race, setRace] = useState<RaceAmbassador[]>([]);
   const [passPeople, setPassPeople] = useState<PassPerson[]>([]);
+  const [forms, setForms] = useState<FormApplication[]>([]);
+  const [formsSql, setFormsSql] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
@@ -50,7 +52,9 @@ export default function CampusRaceManager() {
   const [now, setNow] = useState(0);
 
   const load = useCallback(async () => {
-    const r = await listRaceAction();
+    const [r, fa] = await Promise.all([listRaceAction(), listFormApplicationsAction()]);
+    setForms(fa.rows);
+    setFormsSql(!!fa.missingSql);
     setRace(r.race);
     setPassPeople(r.passPeople);
     setErr(r.error || null);
@@ -133,10 +137,31 @@ export default function CampusRaceManager() {
         ))}
       </div>
 
-      {pending.length > 0 && (
+      {formsSql && (
+        <p className="rounded-xl bg-amber-50 text-amber-900 border border-amber-200 px-4 py-3 text-sm">
+          To receive applications from the public form, run <b>20270101_race_applications.sql</b> in Supabase.
+        </p>
+      )}
+
+      {pending.length + forms.length > 0 && (
         <section className="rounded-2xl border-[1.5px] border-amber-300 bg-amber-50/60 p-4">
-          <h3 className="font-bold text-sm flex items-center gap-2 text-amber-900"><UserPlus className="w-4 h-4" /> {pending.length} application{pending.length > 1 ? "s" : ""} waiting</h3>
+          <h3 className="font-bold text-sm flex items-center gap-2 text-amber-900"><UserPlus className="w-4 h-4" /> {pending.length + forms.length} application{pending.length + forms.length > 1 ? "s" : ""} waiting</h3>
           <div className="divide-y divide-amber-200/70 mt-2">
+            {forms.map((p) => (
+              <div key={p.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
+                <div className="flex-1 min-w-[220px]">
+                  <b>{p.full_name}</b> <span className="text-on-surface-variant text-xs">{p.email}</span>
+                  <div className="text-on-surface-variant text-xs mt-0.5">
+                    {schoolLabel(p.school)} · {p.level || "level not given"} · applied {ago(p.created_at)} ·{" "}
+                    {waLink(p.whatsapp) ? <a href={waLink(p.whatsapp)!} target="_blank" rel="noreferrer" className="text-primary underline">{p.whatsapp}</a> : p.whatsapp}
+                    {" · "}
+                    {p.has_account ? <span className="text-green-700 font-semibold">Has an account</span> : <span className="font-semibold">No account yet: approving makes one</span>}
+                  </div>
+                </div>
+                <button disabled={busy} onClick={() => run(() => approveFormApplicationAction(p.id), `Approved ${p.full_name}. Their welcome email is on its way.`)} className="h-9 px-4 rounded-lg bg-primary text-on-primary font-bold text-xs cursor-pointer disabled:opacity-50">Approve</button>
+                <button disabled={busy} onClick={() => run(() => declineFormApplicationAction(p.id))} className="h-9 px-4 rounded-lg border border-primary/30 text-primary font-bold text-xs cursor-pointer disabled:opacity-50">Decline</button>
+              </div>
+            ))}
             {pending.map((p) => (
               <div key={p.user_id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
                 <div className="flex-1 min-w-[220px]">

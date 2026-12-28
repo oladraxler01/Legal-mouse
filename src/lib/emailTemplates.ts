@@ -121,7 +121,7 @@ export function accessInviteEmail(p: { name: string; link: string }) {
 }
 
 /** Sent when an admin approves or adds a Campus Race ambassador. */
-export function raceAmbassadorEmail(p: { name: string; school: string; code: string; link: string; racePage: string; installPage: string; endsLabel: string; prizes: string[] }) {
+export function raceAmbassadorEmail(p: { name: string; school: string; code: string; link: string; racePage: string; installPage: string; endsLabel: string; prizes: string[]; setupLink?: string }) {
   const share = `https://wa.me/?text=${encodeURIComponent(`Legal Mouse is the study app for Nigerian law students: summary notes, cases, statutes and an AI legal assistant. Join with my link: ${p.link}`)}`;
   const steps = [
     ["Open your link", `They open <b style="color:#1f1b24">${esc(p.link.replace(/^https?:\/\//, ""))}</b> on their phone, or scan the QR code on your flyer.`],
@@ -135,6 +135,17 @@ export function raceAmbassadorEmail(p: { name: string; school: string; code: str
     <h1 style="${font}margin:0 0 14px;color:#1f1b24;font-size:28px;line-height:1.2;font-weight:800">You're a Campus Ambassador, ${firstName(p.name)}</h1>
     <p style="${font}margin:0 0 22px;color:#4a4453;font-size:15px;line-height:1.65">You're now a Legal Mouse ambassador for <b style="color:#1f1b24">${esc(p.school)}</b>. Share your link with law students in your school. The top 3 ambassadors on ${esc(p.endsLabel)} win <b style="color:#1f1b24">${p.prizes.map(esc).join(", ")}</b>.</p>
   </td></tr>
+  ${
+    p.setupLink
+      ? `<tr><td style="padding:0 36px 18px">
+    <table role="presentation" width="100%" style="background:#faf8fc;border:1px solid #eee7f5;border-radius:16px"><tr><td style="padding:18px 20px">
+      <p style="${font}margin:0 0 4px;color:#1f1b24;font-size:15px;font-weight:700">First, set up your account</p>
+      <p style="${font}margin:0 0 14px;color:#4a4453;font-size:14px;line-height:1.55">We've made your Legal Mouse account with this email. Choose a password to open your ambassador page, see your rank and download your flyer.</p>
+      ${button(p.setupLink, "Set my password")}
+    </td></tr></table>
+  </td></tr>`
+      : ""
+  }
   <tr><td style="padding:0 36px 8px">
     <table role="presentation" width="100%" style="background:#f6efff;border:1.5px dashed #d9bdf6;border-radius:16px"><tr><td style="padding:20px 22px">
       <p style="${font}margin:0;color:#6b6475;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Your code</p>
@@ -170,6 +181,6 @@ export function raceAmbassadorEmail(p: { name: string; school: string; code: str
       tag: "Campus Race",
       why: "You're receiving this because you were made a Legal Mouse Campus Race ambassador. If this wasn't you, reply and we'll remove you.",
     }),
-    text: `You're a Campus Ambassador, ${(p.name || "").split(" ")[0] || "there"}!\n\nYou're now a Legal Mouse ambassador for ${p.school}. The top 3 ambassadors on ${p.endsLabel} win ${p.prizes.join(", ")}.\n\nYour code: ${p.code}\nYour link: ${p.link}\n\nHow your classmates get the app:\n1. Open your link on their phone, or scan the QR code on your flyer.\n2. Sign up. Your code is added automatically.\n3. Add to Home Screen. iPhone: Safari > Share > Add to Home Screen. Android: Chrome > menu > Install app.\n4. Open the app. They count for you once they open it.\n\nSee your rank and get your flyer: ${p.racePage}\nInstall guide: ${p.installPage}\n\nOnly invite real law students. Fake sign-ups are removed.\n\nThe Legal Mouse Team`,
+    text: `You're a Campus Ambassador, ${(p.name || "").split(" ")[0] || "there"}!\n\nYou're now a Legal Mouse ambassador for ${p.school}. The top 3 ambassadors on ${p.endsLabel} win ${p.prizes.join(", ")}.\n\nYour code: ${p.code}\nYour link: ${p.link}\n\nHow your classmates get the app:\n1. Open your link on their phone, or scan the QR code on your flyer.\n2. Sign up. Your code is added automatically.\n3. Add to Home Screen. iPhone: Safari > Share > Add to Home Screen. Android: Chrome > menu > Install app.\n4. Open the app. They count for you once they open it.${p.setupLink ? `\n\nFirst, set up your account (choose a password): ${p.setupLink}` : ""}\n\nSee your rank and get your flyer: ${p.racePage}\nInstall guide: ${p.installPage}\n\nOnly invite real law students. Fake sign-ups are removed.\n\nThe Legal Mouse Team`,
   };
 }

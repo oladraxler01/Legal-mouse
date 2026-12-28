@@ -56,7 +56,7 @@ export default async function AmbassadorsPage() {
             </p>
             {!ended && (
               <div className="hidden lg:flex items-center gap-4 mt-8">
-                <Link href="/race" style={{ color: "#6e00c1" }} className="h-13 px-7 py-3.5 rounded-2xl bg-white font-extrabold whitespace-nowrap inline-flex items-center gap-2 hover:bg-white/90 transition">
+                <Link href="/ambassadors/apply" style={{ color: "#6e00c1" }} className="h-13 px-7 py-3.5 rounded-2xl bg-white font-extrabold whitespace-nowrap inline-flex items-center gap-2 hover:bg-white/90 transition">
                   <Megaphone className="w-5 h-5" /> Become an ambassador
                 </Link>
                 <Link href="/race" style={{ color: "#fff" }} className="font-bold text-sm whitespace-nowrap opacity-90 hover:opacity-100">Already one? Sign in to see your rank</Link>
@@ -118,7 +118,7 @@ export default async function AmbassadorsPage() {
               <div className="lg:bg-white lg:border lg:border-[#eee] lg:rounded-3xl lg:p-7 mt-7 lg:mt-[52px]">
                 <h3 className="hidden lg:block font-headline font-extrabold text-xl">Be your campus ambassador</h3>
                 <p className="hidden lg:block text-sm text-[#5b5466] mt-2 leading-relaxed">Apply in the app. Once approved you get your own code, a share link and a personal flyer with a QR code.</p>
-                <Link href="/race" style={{ color: "#fff" }} className="lg:mt-5 h-12 rounded-2xl bg-[#6e00c1] text-white font-extrabold flex items-center justify-center gap-2 max-w-md mx-auto lg:max-w-none">
+                <Link href="/ambassadors/apply" style={{ color: "#fff" }} className="lg:mt-5 h-12 rounded-2xl bg-[#6e00c1] text-white font-extrabold flex items-center justify-center gap-2 max-w-md mx-auto lg:max-w-none">
                   <Megaphone className="w-5 h-5" /> Become an ambassador
                 </Link>
                 <p className="text-center text-xs font-semibold text-[#5b5466] mt-3">

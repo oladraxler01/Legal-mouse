@@ -23,6 +23,7 @@ export type RaceAmbassador = {
   level: string | null; whatsapp: string | null; status: "pending" | "approved" | "declined" | "paused"; source: string;
   applied_at: string; approved_at: string | null; joined: number; waiting: number; today: number; top_device_count: number;
 };
+export type FormApplication = { id: string; full_name: string; email: string; school: string; level: string | null; whatsapp: string; created_at: string; has_account: boolean };
 export type PassPerson = { user_id: string; full_name: string; email: string; school: string; pass: "Approved" | "Pass ended" | "On pass" };
 export type RaceReferral = {
   user_id: string; full_name: string; email: string; created_at: string; activated_at: string | null;
@@ -30,6 +31,88 @@ export type RaceReferral = {
 };
 
 /** Everyone in the race, plus pass ambassadors who aren't in it yet (with their school from the waitlist). */
+async function findUserByEmail(db: DB, email: string) {
+  const t = email.trim().toLowerCase();
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) break;
+    const u = data.users.find((x) => (x.email || "").toLowerCase() === t);
+    if (u) return u;
+    if (data.users.length < 1000) break;
+  }
+  return null;
+}
+
+/** Applications sent from the public form (people may not have an account yet). */
+export async function listFormApplicationsAction(): Promise<{ rows: FormApplication[]; missingSql?: boolean }> {
+  try {
+    const db = await guard();
+    const { data, error } = await db.from("race_applications").select("id, full_name, email, school, level, whatsapp, created_at").eq("status", "pending").order("created_at").limit(500);
+    if (error) return { rows: [], missingSql: /race_applications/.test(error.message) };
+    const rows = (data || []) as Omit<FormApplication, "has_account">[];
+    const emails = new Set<string>();
+    if (rows.length) {
+      for (let page = 1; page <= 20; page++) {
+        const { data: u, error: e } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+        if (e) break;
+        u.users.forEach((x) => x.email && emails.add(x.email.toLowerCase()));
+        if (u.users.length < 1000) break;
+      }
+    }
+    return { rows: rows.map((r) => ({ ...r, has_account: emails.has(r.email.toLowerCase()) })) };
+  } catch {
+    return { rows: [] };
+  }
+}
+
+/**
+ * Approves a form application. If they don't have an account yet, one is made for them
+ * (their email is let through the invite-only check first), and the welcome email has a
+ * button to set their password.
+ */
+export async function approveFormApplicationAction(id: string): Promise<{ error?: string; code?: string }> {
+  try {
+    const db = await guard();
+    const { data: app, error } = await db.from("race_applications").select("*").eq("id", id).maybeSingle();
+    if (error || !app) return { error: friendly(error?.message) || "Application not found." };
+    const email = (app.email as string).toLowerCase();
+
+    let user = await findUserByEmail(db, email);
+    let setupLink: string | undefined;
+    if (!user) {
+      // Let this email past the invite-only sign-up check.
+      const { data: wl } = await db.from("waitlist").select("id, invited_at").eq("email", email).maybeSingle();
+      const now = new Date().toISOString();
+      const w = wl
+        ? await db.from("waitlist").update({ invited_at: wl.invited_at || now }).eq("id", wl.id)
+        : await db.from("waitlist").insert({ full_name: app.full_name, email, phone: app.whatsapp, role: "student", institution: app.school, level: app.level, source: "ambassador form", invited_at: now });
+      if (w.error) return { error: w.error.message };
+      const made = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: app.full_name } });
+      if (made.error || !made.data.user) return { error: `Couldn't create their account: ${made.error?.message || "unknown error"}` };
+      user = made.data.user;
+      const { randomBytes } = await import("crypto");
+      const token = randomBytes(24).toString("hex");
+      await db.from("race_applications").update({ welcome_token: token }).eq("id", id);
+      setupLink = `${SITE_URL}/ambassadors/welcome?t=${token}`;
+    }
+
+    const code = await approve(db, user.id, app.school as string, "applied", { level: app.level, whatsapp: app.whatsapp, setupLink });
+    await db.from("race_applications").update({ status: "approved", user_id: user.id, decided_at: new Date().toISOString() }).eq("id", id);
+    return { code };
+  } catch (e) {
+    return { error: friendly((e as Error).message) };
+  }
+}
+
+export async function declineFormApplicationAction(id: string): Promise<{ error?: string }> {
+  try {
+    const { error } = await (await guard()).from("race_applications").update({ status: "declined", decided_at: new Date().toISOString() }).eq("id", id);
+    return error ? { error: friendly(error.message) } : {};
+  } catch (e) {
+    return { error: friendly((e as Error).message) };
+  }
+}
+
 export async function listRaceAction(): Promise<{ race: RaceAmbassador[]; passPeople: PassPerson[]; error?: string }> {
   try {
     const db = await guard();
@@ -84,13 +167,20 @@ async function restoreAccess(db: DB, userId: string) {
   await db.from("ambassadors").update({ approved_at: new Date().toISOString() }).eq("user_id", userId).is("approved_at", null);
 }
 
-async function approve(db: DB, userId: string, school: string | null, source: "applied" | "admin") {
+type Extra = { level?: string | null; whatsapp?: string | null; setupLink?: string };
+
+async function approve(db: DB, userId: string, school: string | null, source: "applied" | "admin", extra: Extra = {}) {
   const { data: cur } = await db.from("race_ambassadors").select("code, school, status").eq("user_id", userId).maybeSingle();
   const sch = (school ?? (cur?.school as string) ?? "").trim();
   if (!sch) throw new Error("Pick a school first.");
   const code = (cur?.code as string) || (await freeCode(db, await nameOf(db, userId), sch));
   const { error } = await db.from("race_ambassadors").upsert(
-    { user_id: userId, school: sch, code, status: "approved", approved_at: new Date().toISOString(), ...(cur ? {} : { source }) },
+    {
+      user_id: userId, school: sch, code, status: "approved", approved_at: new Date().toISOString(),
+      ...(cur ? {} : { source }),
+      ...(extra.level ? { level: extra.level } : {}),
+      ...(extra.whatsapp ? { whatsapp: extra.whatsapp } : {}),
+    },
     { onConflict: "user_id" }
   );
   if (error) throw new Error(error.message);
@@ -100,11 +190,11 @@ async function approve(db: DB, userId: string, school: string | null, source: "a
     console.error("Campus Race: couldn't restore app access for", userId, (e as Error).message);
   }
   // Welcome email, only the first time they become an ambassador (not when a paused code is resumed).
-  if (cur?.status !== "approved" && cur?.status !== "paused") await sendWelcome(db, userId, sch, code);
+  if (cur?.status !== "approved" && cur?.status !== "paused") await sendWelcome(db, userId, sch, code, extra.setupLink);
   return code;
 }
 
-async function sendWelcome(db: DB, userId: string, school: string, code: string) {
+async function sendWelcome(db: DB, userId: string, school: string, code: string, setupLink?: string) {
   if (!emailConfigured()) return;
   try {
     const { data } = await db.auth.admin.getUserById(userId);
@@ -119,6 +209,7 @@ async function sendWelcome(db: DB, userId: string, school: string, code: string)
       installPage: `${SITE_URL}/install`,
       endsLabel: RACE_ENDS_LABEL,
       prizes: RACE_PRIZES.map(naira),
+      setupLink,
     });
     const r = await sendEmail({ to, ...mail });
     if (!r.ok) console.error("Campus Race: welcome email failed", r.error);
@@ -170,12 +261,7 @@ export async function addByEmailAction(target: string, school: string): Promise<
       const { data } = await db.from("profiles").select("id").ilike("student_id", t).maybeSingle();
       userId = data?.id as string | undefined;
     } else if (t.includes("@")) {
-      for (let page = 1; page <= 20 && !userId; page++) {
-        const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
-        if (error) break;
-        userId = data.users.find((u) => (u.email || "").toLowerCase() === t)?.id;
-        if (data.users.length < 1000) break;
-      }
+      userId = (await findUserByEmail(db, t))?.id;
     } else {
       return { error: "Enter the person's email or student ID (LM00001)." };
     }
