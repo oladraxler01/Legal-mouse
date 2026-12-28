@@ -6,6 +6,8 @@ import { ArrowLeft, Search, Scale, ExternalLink, PlaySquare, X } from "lucide-re
 import { motion, AnimatePresence } from "framer-motion";
 import { createClient } from "@/lib/supabase";
 import { downloadLibraryFile, useLibraryFileUrl } from "@/lib/libraryFiles";
+import { COURSES } from "@/lib/courses";
+import { useMyCourses } from "@/lib/coursesClient";
 
 interface CaseAuthority {
   id: string;
@@ -54,10 +56,14 @@ export default function CasesAuthorityPage() {
     fetchCases();
   }, []);
 
-  // Determine unique categories (sub_types) dynamically
+  // Courses that have cases; the student's own courses come first.
+  const myCourses = useMyCourses();
+  const mineNames = new Set(COURSES.filter((c) => myCourses?.mine.includes(c.slug)).map((c) => c.name));
+  const byCourse = (x: string, y: string) =>
+    Number(mineNames.has(y)) - Number(mineNames.has(x)) || Number(x === "Uncategorized") - Number(y === "Uncategorized") || x.localeCompare(y);
   const availableCategories = Array.from(
     new Set(cases.map(c => c.sub_type).filter(Boolean))
-  ).sort();
+  ).sort(byCourse);
   const categories = ["All", ...availableCategories];
 
   const filteredCases = cases.filter((c) => {
@@ -77,7 +83,8 @@ export default function CasesAuthorityPage() {
   }, {} as Record<string, CaseAuthority[]>);
 
   // Sort groups alphabetically
-  const sortedGroups = Object.keys(groupedCases).sort();
+  const sortedGroups = Object.keys(groupedCases).sort(byCourse);
+  Object.values(groupedCases).forEach((list) => list.sort((x, y) => x.title.localeCompare(y.title)));
 
   return (
     <div className="min-h-screen bg-surface text-on-surface p-6 md:p-12 pb-40 transition-colors duration-300">
@@ -126,7 +133,7 @@ export default function CasesAuthorityPage() {
                     : "bg-surface-container text-on-surface-variant border-outline-variant/10 hover:bg-surface-container-high hover:text-on-surface"
                 }`}
               >
-                {cat.includes('/') ? cat.split('/')[1] : cat}
+                {cat}
               </button>
             ))}
           </div>
@@ -144,7 +151,8 @@ export default function CasesAuthorityPage() {
             {sortedGroups.map((group) => (
               <div key={group} className="space-y-4">
                 <h2 className="font-serif text-2xl font-bold text-on-surface border-b border-outline-variant/10 pb-2">
-                  {group.includes('/') ? group.replace('/', ' - ') : group}
+                  {group}
+                  <span className="ml-2 text-base font-label font-semibold text-on-surface-variant">{groupedCases[group].length}</span>
                 </h2>
                 <div className="bg-surface-container border border-outline-variant/10 rounded-2xl overflow-hidden shadow-sm">
                   <div className="divide-y divide-outline-variant/10">
@@ -160,9 +168,6 @@ export default function CasesAuthorityPage() {
                           <div className="flex flex-col">
                             <span className="font-serif text-xl font-bold text-on-surface">
                               {c.title}
-                            </span>
-                            <span className="font-label text-xs text-on-surface-variant font-medium uppercase tracking-wider mt-1">
-                              {c.sub_type ? c.sub_type.split('/')[0] : 'Law'}
                             </span>
                           </div>
                         </div>

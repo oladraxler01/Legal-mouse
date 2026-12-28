@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { NOTE_FOLDERS } from "@/lib/noteFolders";
+import { COURSES } from "@/lib/courses";
 import { TEMPLATE_FOLDERS, TEMPLATE_FOLDER_HINTS } from "@/lib/templateFolders";
 import TemplatesManager from "./TemplatesManager";
 import ContributionsReview from "./ContributionsReview";
@@ -73,6 +74,7 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
   // Authority sub-dropdown
   const [authorityType, setAuthorityType] = useState<"Statutes" | "Cases" | "Black's Law Dictionary">("Statutes");
   const [statuteCategory, setStatuteCategory] = useState("CONSTITUTIONAL LAW");
+  const [caseCourse, setCaseCourse] = useState("");
 
   // Status feedback
   const [uploadLoading, setUploadLoading] = useState(false);
@@ -134,6 +136,8 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
       formData.set("authority_type", authorityType);
       if (authorityType === "Statutes") {
         formData.set("sub_type", statuteCategory);
+      } else if (authorityType === "Cases" && caseCourse) {
+        formData.set("sub_type", caseCourse);
       }
     }
 
@@ -443,6 +447,25 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
                       <option value="Black's Law Dictionary">Black's Law Dictionary</option>
                     </select>
                   </div>
+
+                  {authorityType === "Cases" && (
+                    <div>
+                      <label className="block font-label text-xs uppercase tracking-wider font-bold text-on-surface-variant mb-2">
+                        Course
+                      </label>
+                      <select
+                        value={caseCourse}
+                        onChange={(e) => setCaseCourse(e.target.value)}
+                        required
+                        className="w-full bg-surface-container border border-outline-variant/20 rounded-xl py-3 px-4 text-sm font-label text-on-surface outline-none focus:border-primary/50"
+                      >
+                        <option value="" disabled>Choose a course…</option>
+                        {COURSES.map((c) => (
+                          <option key={c.slug} value={c.name}>{c.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   {authorityType === "Statutes" && (
                     <div>
