@@ -228,6 +228,11 @@ export function useLiveCall({ onNavigate }: { onNavigate?: (path: string) => voi
           setError("You've used today's call time.");
           setState("error");
           end();
+        } else if (r.status === 503) {
+          // This month's voice minutes for the whole app are used up.
+          setError("Voice calls are paused until the 1st of next month. You can still type.");
+          setState("error");
+          end();
         } else if (r.ok) bumpUsage("voice", 60);
       }, 60_000);
       return true;

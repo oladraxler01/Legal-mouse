@@ -132,3 +132,33 @@ export async function refundQuota(userId: string, feature: ProFeature | "coach_t
     });
   } catch {}
 }
+
+/**
+ * App-wide monthly cap on voice-call minutes, so the Google bill stays within budget.
+ * Default 850 minutes (about $20 of Gemini Live). Change with MONTHLY_VOICE_MINUTES in Vercel; 0 turns the cap off.
+ */
+export const monthlyVoiceMinutes = () => num(process.env.MONTHLY_VOICE_MINUTES, 850);
+
+/** Minutes of voice calls used by everyone this month (Lagos time). */
+export async function voiceMinutesThisMonth(): Promise<number | null> {
+  const month = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit" }).format(new Date()); // 2026-12
+  try {
+    const { data, error } = await getAdminSupabase().from("ai_usage").select("used").eq("feature", "voice").like("period", `d:${month}-%`).limit(20000);
+    if (error) return null;
+    return Math.round(((data || []) as { used: number }[]).reduce((s, r) => s + (r.used || 0), 0) / 60);
+  } catch {
+    return null;
+  }
+}
+
+/** A reply when this month's voice minutes are used up, or null if calls can go ahead. */
+export async function voicePausedResponse() {
+  const cap = monthlyVoiceMinutes();
+  if (!cap) return null;
+  const used = await voiceMinutesThisMonth();
+  if (used === null || used < cap) return null; // if the count can't be read, never block
+  return Response.json(
+    { error: "Voice calls are paused until the 1st of next month. You can still type, or tap the mic to talk.", voicePaused: true },
+    { status: 503 }
+  );
+}

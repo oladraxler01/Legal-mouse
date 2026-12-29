@@ -1,6 +1,6 @@
 import { GoogleGenAI, Modality, Type } from "@google/genai";
 import { getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
-import { limitResponse, spendQuota } from "@/lib/pro";
+import { limitResponse, spendQuota, voicePausedResponse } from "@/lib/pro";
 import { LIVE_PAGES } from "@/lib/livePages";
 
 /*
@@ -18,6 +18,8 @@ Speak in clear Nigerian-friendly English and understand Nigerian accents and Pid
 export async function POST() {
   const user = await getSessionUser();
   if (!user) return unauthorizedResponse();
+  const paused = await voicePausedResponse();
+  if (paused) return paused;
   const quota = await spendQuota(user.id, "voice", { amount: 60 });
   if (!quota.ok) return limitResponse("voice", quota);
 

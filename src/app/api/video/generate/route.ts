@@ -10,6 +10,10 @@ const supabase = createClient(
 
 export async function POST(req: Request) {
   if (!(await getSessionUser())) return unauthorizedResponse();
+  // AI video is expensive on a paid Google account: off unless VIDEO_GENERATION_ENABLED=1 is set in Vercel.
+  if (process.env.VIDEO_GENERATION_ENABLED !== "1") {
+    return Response.json({ error: "Video generation is switched off." }, { status: 403 });
+  }
   try {
     const { prompt, topicId } = await req.json();
 
