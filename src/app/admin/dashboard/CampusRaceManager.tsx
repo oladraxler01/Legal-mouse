@@ -265,10 +265,10 @@ export default function CampusRaceManager() {
                                   <tr key={f.user_id} className={`border-t border-outline-variant/10 ${f.removed_at ? "opacity-50 line-through" : ""}`}>
                                     <td className="py-1.5">{f.full_name || "—"} <span className="text-on-surface-variant">{f.email}</span></td>
                                     <td>{ago(f.created_at)}</td>
-                                    <td>{f.activated_at ? ago(f.activated_at) : "Not yet"}</td>
+                                    <td>{f.on_waitlist ? <span className="font-semibold text-amber-700">On waitlist, no account yet</span> : f.activated_at ? ago(f.activated_at) : "Not yet"}</td>
                                     <td>{f.device_count >= FLAG_AT ? <span className="text-red-700 font-bold">Shared with {f.device_count - 1} others</span> : f.device_id ? "Own phone" : "—"}</td>
                                     <td className="text-right">
-                                      <button
+                                      {!f.on_waitlist && <button
                                         disabled={busy}
                                         onClick={async () => {
                                           await run(() => setReferralRemovedAction(f.user_id, !f.removed_at));
@@ -277,7 +277,7 @@ export default function CampusRaceManager() {
                                         className="inline-flex items-center gap-1 font-bold text-primary no-underline cursor-pointer"
                                       >
                                         {f.removed_at ? <><RotateCcw className="w-3 h-3" /> Put back</> : <><X className="w-3 h-3" /> Remove</>}
-                                      </button>
+                                      </button>}
                                     </td>
                                   </tr>
                                 ))}

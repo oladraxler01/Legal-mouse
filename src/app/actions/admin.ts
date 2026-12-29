@@ -727,18 +727,34 @@ export interface WaitlistEntry {
   invited_at: string | null;
   invite_token?: string | null;
   created_at: string;
+  /** Campus Race code they joined with, and the ambassador it belongs to. */
+  ref_code?: string | null;
+  referred_by?: string | null;
 }
 
 export async function listWaitlistAction(): Promise<{ rows: WaitlistEntry[]; error?: string }> {
   try {
     if (!(await isAdmin())) return { rows: [], error: "Not authorised." };
-    const { data, error } = await getAdminSupabase()
-      .from("waitlist")
-      .select("id, full_name, email, phone, role, institution, level, interests, heard_from, invited_at, invite_token, created_at")
-      .order("created_at", { ascending: false })
-      .limit(5000);
+    const db = getAdminSupabase();
+    const base = "id, full_name, email, phone, role, institution, level, interests, heard_from, invited_at, invite_token, created_at";
+    const list = (cols: string) => db.from("waitlist").select(cols).order("created_at", { ascending: false }).limit(5000);
+    let { data, error } = await list(`${base}, ref_code`);
+    if (error && /ref_code/.test(error.message)) ({ data, error } = await list(base)); // before the Campus Race SQL
     if (error) return { rows: [], error: error.code === "42P01" || error.code === "PGRST205" ? "Run supabase/migrations/20261204_waitlist.sql in Supabase to create the waitlist." : error.message };
-    return { rows: (data || []) as WaitlistEntry[] };
+    const rows = (data || []) as unknown as WaitlistEntry[];
+    // Name the ambassador behind each code.
+    const codes = [...new Set(rows.map((r) => r.ref_code).filter(Boolean))] as string[];
+    if (codes.length) {
+      const { data: amb } = await db.from("race_ambassadors").select("user_id, code").in("code", codes);
+      const ambs = (amb || []) as { user_id: string; code: string }[];
+      const { data: names } = ambs.length ? await db.from("profiles").select("id, full_name").in("id", ambs.map((a) => a.user_id)) : { data: [] };
+      const nameOf = new Map(((names || []) as { id: string; full_name: string | null }[]).map((n) => [n.id, n.full_name || ""]));
+      const byCode = new Map(ambs.map((a) => [a.code, nameOf.get(a.user_id) || ""]));
+      rows.forEach((r) => {
+        if (r.ref_code) r.referred_by = byCode.get(r.ref_code) || null;
+      });
+    }
+    return { rows };
   } catch (err) {
     return { rows: [], error: (err as Error).message };
   }

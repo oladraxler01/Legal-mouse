@@ -28,6 +28,8 @@ export type PassPerson = { user_id: string; full_name: string; email: string; sc
 export type RaceReferral = {
   user_id: string; full_name: string; email: string; created_at: string; activated_at: string | null;
   device_id: string | null; device_count: number; removed_at: string | null;
+  /** On the waitlist with this code but no account yet. */
+  on_waitlist?: boolean;
 };
 
 /** Everyone in the race, plus pass ambassadors who aren't in it yet (with their school from the waitlist). */
@@ -297,9 +299,21 @@ export async function removeFromRaceAction(userId: string): Promise<{ error?: st
 
 export async function listReferralsAction(ambassadorId: string): Promise<{ rows: RaceReferral[]; error?: string }> {
   try {
-    const { data, error } = await (await guard()).rpc("race_admin_referrals", { p_ambassador: ambassadorId });
+    const db = await guard();
+    const { data, error } = await db.rpc("race_admin_referrals", { p_ambassador: ambassadorId });
     if (error) return { rows: [], error: friendly(error.message) };
-    return { rows: ((data || []) as RaceReferral[]).map((r) => ({ ...r, device_count: Number(r.device_count) })) };
+    const rows = ((data || []) as RaceReferral[]).map((r) => ({ ...r, device_count: Number(r.device_count) }));
+    // People who joined the waitlist with this code but haven't made an account yet.
+    const { data: amb } = await db.from("race_ambassadors").select("code").eq("user_id", ambassadorId).maybeSingle();
+    if (amb?.code) {
+      const { data: wl } = await db.from("waitlist").select("id, full_name, email, created_at").eq("ref_code", amb.code).order("created_at", { ascending: false }).limit(2000);
+      const have = new Set(rows.map((r) => (r.email || "").toLowerCase()));
+      for (const w of (wl || []) as { id: string; full_name: string; email: string; created_at: string }[]) {
+        if (have.has(w.email.toLowerCase())) continue;
+        rows.push({ user_id: `wl-${w.id}`, full_name: w.full_name, email: w.email, created_at: w.created_at, activated_at: null, device_id: null, device_count: 0, removed_at: null, on_waitlist: true });
+      }
+    }
+    return { rows };
   } catch (e) {
     return { rows: [], error: friendly((e as Error).message) };
   }

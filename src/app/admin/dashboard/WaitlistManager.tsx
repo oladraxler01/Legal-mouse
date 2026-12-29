@@ -8,7 +8,7 @@ const ROLE_LABEL: Record<string, string> = { student: "Student", lecturer: "Lect
 const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 function toCsv(rows: WaitlistEntry[]) {
-  const cols = ["full_name", "email", "phone", "role", "institution", "level", "interests", "heard_from", "invited_at", "created_at"] as const;
+  const cols = ["full_name", "email", "phone", "role", "institution", "level", "interests", "heard_from", "ref_code", "referred_by", "invited_at", "created_at"] as const;
   const esc = (v: unknown) => `"${String(Array.isArray(v) ? v.join("; ") : v ?? "").replace(/"/g, '""')}"`;
   return [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
 }
@@ -70,7 +70,7 @@ export default function WaitlistManager() {
       (r) =>
         (role === "all" || r.role === role) &&
         (status === "all" || (status === "invited" ? !!r.invited_at : !r.invited_at)) &&
-        (!s || [r.full_name, r.email, r.institution, r.phone, r.level].some((v) => v?.toLowerCase().includes(s)))
+        (!s || [r.full_name, r.email, r.institution, r.phone, r.level, r.ref_code, r.referred_by].some((v) => v?.toLowerCase().includes(s)))
     );
   }, [rows, q, role, status]);
 
@@ -267,6 +267,11 @@ export default function WaitlistManager() {
                   <td className="p-3">
                     <p className="font-bold text-on-surface">{r.full_name}</p>
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">{ROLE_LABEL[r.role] || r.role}</span>
+                    {r.ref_code && (
+                      <p className="mt-1.5 text-[11px] text-on-surface-variant">
+                        Referred by <b className="text-amber-700">{r.referred_by || "ambassador"}</b> <span className="font-mono">({r.ref_code})</span>
+                      </p>
+                    )}
                   </td>
                   <td className="p-3 text-xs space-y-1">
                     <a href={`mailto:${r.email}`} className="flex items-center gap-1 text-on-surface hover:text-primary"><Mail className="w-3 h-3" /> {r.email}</a>
