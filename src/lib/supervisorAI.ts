@@ -1,5 +1,6 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText } from "ai";
+import { claudeText, tryClaude } from "@/lib/claude";
 import { naltPromptBlock } from "@/lib/naltRules";
 import { SCORE_AREAS, type Blueprint, type BlueprintReview, type ChapterReview, type ReviewIssue } from "@/lib/supervisor";
 
@@ -15,6 +16,12 @@ function parseJson<T>(text: string): T {
 
 /** Calls Gemini with key rotation and one retry on malformed JSON. Falls back from Pro to Flash. */
 export async function askJson<T>(system: string, prompt: string, models: string[], temperature = 0.2): Promise<{ data: T; model: string }> {
+  const viaClaude = await tryClaude("supervisor", async () => {
+    const text = await claudeText({ tier: "fast", system, prompt, maxTokens: 16000 });
+    return parseJson<T>(text);
+  });
+  if (viaClaude) return { data: viaClaude, model: "claude" };
+
   const keys = KEYS();
   if (!keys.length) throw new Error("The AI service isn't configured.");
   let lastError: unknown = null;

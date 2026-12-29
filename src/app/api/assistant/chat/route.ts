@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
 import { limitResponse, refundQuota, spendQuota } from "@/lib/pro";
 import { DOC_MAX_CHARS, MAX_DOCS_PER_BRIEF } from "@/lib/assistantDocs";
+import { claudeObject, tryClaude } from "@/lib/claude";
 
 export const maxDuration = 60;
 
@@ -76,6 +77,14 @@ export async function POST(req: Request) {
     process.env.GEMINI_API_KEY_BACKUP,
     process.env.GEMINI_API_KEY_EMERGENCY,
   ].filter((k): k is string => !!k);
+
+  const transcript = messages
+    .map((m) => `${m.role === "user" ? "STUDENT" : "LEGALMOUSE"}: ${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}`)
+    .join("\n\n");
+  const viaClaude = await tryClaude("assistant", () =>
+    claudeObject({ tier: "fast", system, prompt: `CONVERSATION SO FAR (reply to the student's last message):\n\n${transcript}`, schema: replySchema })
+  );
+  if (viaClaude) return Response.json(viaClaude);
 
   let quotaHit = false;
   for (const apiKey of keys) {

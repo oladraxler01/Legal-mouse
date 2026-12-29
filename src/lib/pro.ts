@@ -26,7 +26,7 @@ export function proLimits() {
     documents: { free: num(process.env.FREE_DOCUMENTS_PER_DAY, 2), pro: null as number | null, period: "day" as const },
     coach: { free: num(process.env.FREE_COACH_PER_WEEK, 3), pro: null as number | null, period: "week" as const },
     // Seconds of voice calls.
-    voice: { free: num(process.env.FREE_VOICE_MINUTES_PER_DAY, 10) * 60, pro: num(process.env.PRO_VOICE_MINUTES_PER_DAY, 60) * 60 as number | null, period: "day" as const },
+    voice: { free: num(process.env.FREE_VOICE_MINUTES_PER_DAY, 5) * 60, pro: num(process.env.PRO_VOICE_MINUTES_PER_DAY, 30) * 60 as number | null, period: "day" as const },
     // Note and resource downloads: each different file counts once a week.
     downloads: { free: num(process.env.FREE_DOWNLOADS_PER_WEEK, 5), pro: null as number | null, period: "week" as const },
     // Opening files in the app: a fair-use cap so nobody can copy the whole library in a day.

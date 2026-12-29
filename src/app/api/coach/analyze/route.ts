@@ -3,6 +3,7 @@ import { limitResponse, spendQuota } from "@/lib/pro";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateObject } from "ai";
 import { z } from "zod";
+import { claudeObject, tryClaude } from "@/lib/claude";
 
 export const maxDuration = 45;
 
@@ -136,6 +137,20 @@ ${transcript.slice(0, 4000)}`;
     process.env.GEMINI_API_KEY_EMERGENCY,
   ].filter((k): k is string => !!k);
 
+  const respond = (object: unknown) => {
+    const stamp = Date.now();
+    const out = object as z.infer<typeof benchSchema> & Partial<z.infer<typeof opponentSchema>>;
+    return Response.json({
+      ...out,
+      warnings: out.warnings.map((w, i) => ({ ...w, id: `w_${stamp}_${i}`, timestamp: "Just now" })),
+      responseOptions: out.responseOptions?.map((o, i) => ({ ...o, id: `o_${stamp}_${i}` })),
+      role: title,
+    });
+  };
+
+  const viaClaude = await tryClaude("court", () => claudeObject({ tier: "fast", system, prompt: userPrompt, schema }));
+  if (viaClaude) return respond(viaClaude);
+
   let quotaHit = false;
   for (const apiKey of keys) {
     try {
@@ -148,14 +163,7 @@ ${transcript.slice(0, 4000)}`;
         temperature: 0.3,
       });
 
-      const stamp = Date.now();
-      const out = object as z.infer<typeof benchSchema> & Partial<z.infer<typeof opponentSchema>>;
-      return Response.json({
-        ...out,
-        warnings: out.warnings.map((w, i) => ({ ...w, id: `w_${stamp}_${i}`, timestamp: "Just now" })),
-        responseOptions: out.responseOptions?.map((o, i) => ({ ...o, id: `o_${stamp}_${i}` })),
-        role: title,
-      });
+      return respond(object);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       console.error("Coach API error:", message);

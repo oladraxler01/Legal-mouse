@@ -3,6 +3,7 @@ import { limitResponse, spendQuota } from "@/lib/pro";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateObject } from "ai";
 import { z } from "zod";
+import { claudeObject, tryClaude } from "@/lib/claude";
 
 export const maxDuration = 60;
 
@@ -86,6 +87,9 @@ ${history
     process.env.GEMINI_API_KEY_BACKUP,
     process.env.GEMINI_API_KEY_EMERGENCY,
   ].filter((k): k is string => !!k);
+
+  const viaClaude = await tryClaude("judgment", () => claudeObject({ tier: "smart", system, prompt, schema, maxTokens: 12000 }));
+  if (viaClaude) return Response.json({ ...viaClaude, bench: arb ? "Arbitrator LegalMouse" : "Justice LegalMouse" });
 
   let quotaHit = false;
   for (const apiKey of keys) {
