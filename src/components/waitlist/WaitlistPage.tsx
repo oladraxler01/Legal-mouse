@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { currentRefCode } from "@/lib/refCode";
+import { LAW_SCHOOLS, schoolOption } from "@/lib/race";
 import {
   AnimatePresence,
   MotionConfig,
@@ -93,6 +94,7 @@ const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(
 
 function JoinCard() {
   const [f, setF] = useState({ full_name: "", email: "", phone: "", role: "student", institution: "", level: "", heard_from: "", website: "" });
+  const [otherSchool, setOtherSchool] = useState(false);
   const [interests, setInterests] = useState<string[]>([]);
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
@@ -281,7 +283,26 @@ function JoinCard() {
                     <div className="grid sm:grid-cols-2 gap-3">
                       <label className="block">
                         <span className="text-xs font-bold text-on-surface-variant">{f.role === "lawyer" ? "Firm / organisation" : "University / Law School"}</span>
-                        <input value={f.institution} onChange={up("institution")} className={`${field} mt-1`} placeholder={f.role === "lawyer" ? "Your firm" : "e.g. University of Lagos"} />
+                        {f.role === "lawyer" ? (
+                          <input value={f.institution} onChange={up("institution")} className={`${field} mt-1`} placeholder="Your firm" />
+                        ) : (
+                          <>
+                            <select
+                              value={otherSchool ? "__other" : f.institution}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                setOtherSchool(v === "__other");
+                                setF((cur) => ({ ...cur, institution: v === "__other" ? "" : v }));
+                              }}
+                              className={`${field} mt-1`}
+                            >
+                              <option value="">Choose your school</option>
+                              {LAW_SCHOOLS.map((s) => <option key={s.name} value={s.name}>{schoolOption(s)}</option>)}
+                              <option value="__other">Other (type it)</option>
+                            </select>
+                            {otherSchool && <input value={f.institution} onChange={up("institution")} maxLength={160} className={`${field} mt-2`} placeholder="Type your school's name" />}
+                          </>
+                        )}
                       </label>
                       <AnimatePresence mode="popLayout" initial={false}>
                         {f.role === "student" ? (

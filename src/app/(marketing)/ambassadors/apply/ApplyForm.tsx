@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, Loader2, Mail, Megaphone, ShieldCheck, Trophy } from "lucide-react";
-import { LAW_SCHOOLS, RACE_ENDS_LABEL, RACE_LEVELS, RACE_PRIZES, naira, raceEnded } from "@/lib/race";
+import { LAW_SCHOOLS, schoolOption, RACE_ENDS_LABEL, RACE_LEVELS, RACE_PRIZES, naira, raceEnded } from "@/lib/race";
 
 const OTHER = "__other";
 const field = "w-full h-12 rounded-xl border-[1.5px] border-[#e3dcea] focus:border-[#6e00c1] bg-white px-3.5 text-[15px] outline-none transition";
@@ -129,7 +129,7 @@ export default function ApplyForm() {
           <label className={label} htmlFor="ap-school">Your school</label>
           <select id="ap-school" value={f.school} onChange={set("school")} className={`${field} ${f.school ? "" : "text-[#8a8494]"}`}>
             <option value="">Choose your school</option>
-            {LAW_SCHOOLS.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
+            {LAW_SCHOOLS.map((s) => <option key={s.name} value={s.name}>{schoolOption(s)}</option>)}
             <option value={OTHER}>Other (type it)</option>
           </select>
           {f.school === OTHER && <input value={f.other} onChange={set("other")} maxLength={120} placeholder="Type your school's name" className={`${field} mt-2`} />}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, Clock, Copy, Download, Megaphone, PauseCircle, Share2, Target, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase";
-import { LAW_SCHOOLS, RACE_ENDS_LABEL, RACE_LEVELS, RACE_PRIZES, naira, raceEnded, refLink, schoolLabel } from "@/lib/race";
+import { LAW_SCHOOLS, schoolOption, RACE_ENDS_LABEL, RACE_LEVELS, RACE_PRIZES, naira, raceEnded, refLink, schoolLabel } from "@/lib/race";
 
 type Me = {
   status: "pending" | "approved" | "declined" | "paused";
@@ -277,7 +277,7 @@ function Apply({ me, name, onDone }: { me: Me | null; name: string; onDone: () =
             <div className="text-xs font-bold text-on-surface-variant mb-1.5">Your school</div>
             <select value={school} onChange={(e) => setSchool(e.target.value)} className="w-full h-11 rounded-xl border-[1.5px] border-outline-variant/40 focus:border-primary bg-surface-container-lowest px-3 text-sm outline-none">
               <option value="">Choose your school</option>
-              {LAW_SCHOOLS.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
+              {LAW_SCHOOLS.map((s) => <option key={s.name} value={s.name}>{schoolOption(s)}</option>)}
               <option value="Other">Other</option>
             </select>
             {school === "Other" && (

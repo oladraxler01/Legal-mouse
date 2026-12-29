@@ -7,7 +7,7 @@ import {
   removeFromRaceAction, setPausedAction, setReferralRemovedAction,
   type FormApplication, type PassPerson, type RaceAmbassador, type RaceReferral,
 } from "@/app/actions/race";
-import { LAW_SCHOOLS, RACE_ENDS_AT, RACE_ENDS_LABEL, RACE_GOAL, schoolLabel } from "@/lib/race";
+import { LAW_SCHOOLS, schoolOption, RACE_ENDS_AT, RACE_ENDS_LABEL, RACE_GOAL, schoolLabel } from "@/lib/race";
 
 /** Many students from one phone usually means fake sign-ups. */
 const FLAG_AT = 3;
@@ -30,7 +30,7 @@ function SchoolSelect({ value, onChange, className = "" }: { value: string; onCh
     >
       <option value="">Pick school</option>
       {!known && value && <option value={value}>{value}</option>}
-      {LAW_SCHOOLS.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
+      {LAW_SCHOOLS.map((s) => <option key={s.name} value={s.name}>{schoolOption(s)}</option>)}
     </select>
   );
 }
