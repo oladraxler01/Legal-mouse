@@ -158,19 +158,25 @@ export default function RacePage() {
       <section className="px-4 mt-4">
         <div className="grid grid-cols-3 gap-2">
           {[
-            { n: joined, l: "Joined", c: "" },
-            { n: me.waiting ?? 0, l: "Waiting", c: "text-amber-600" },
-            { n: `+${me.today ?? 0}`, l: "Today", c: "text-green-700" },
+            { n: joined, l: "Joined", d: "Count for the prize", c: "" },
+            { n: me.waiting ?? 0, l: "Waiting", d: "Signed up, app not opened yet", c: "text-amber-600" },
+            { n: `+${me.today ?? 0}`, l: "Today", d: "Joined since midnight", c: "text-green-700" },
           ].map((s) => (
-            <div key={s.l} className="bg-surface-container-lowest border border-outline-variant/15 rounded-2xl py-3 text-center">
+            <div key={s.l} className="bg-surface-container-lowest border border-outline-variant/15 rounded-2xl px-2 py-3 text-center">
               <b className={`font-headline text-2xl font-extrabold block ${s.c}`}>{s.n}</b>
-              <span className="text-[11px] font-semibold text-on-surface-variant">{s.l}</span>
+              <span className="text-[12px] font-bold text-on-surface block">{s.l}</span>
+              <span className="text-[10.5px] text-on-surface-variant leading-tight block mt-0.5">{s.d}</span>
             </div>
           ))}
         </div>
-        <p className="text-[11.5px] text-on-surface-variant mt-2 leading-snug">
-          Waiting = signed up with your code but hasn&apos;t opened the app yet. They count once they do.
-        </p>
+        <div className="mt-3 rounded-2xl bg-surface-container-low px-4 py-3 text-[12.5px] text-on-surface-variant leading-relaxed">
+          <b className="text-on-surface">How a student counts for you</b>
+          <ol className="mt-1.5 space-y-1 list-decimal pl-4">
+            <li>They sign up with your link or code. They show under <b className="text-amber-600">Waiting</b>.</li>
+            <li>They open the Legal Mouse app for the first time. They move to <b className="text-on-surface">Joined</b>.</li>
+            <li>Only <b className="text-on-surface">Joined</b> counts for your rank and the prize. Remind your Waiting friends to open the app.</li>
+          </ol>
+        </div>
       </section>
 
       <section className="px-4 mt-5">
