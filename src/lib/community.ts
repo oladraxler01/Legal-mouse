@@ -14,8 +14,10 @@ export async function loadAuthors(supabase: SupabaseClient, ids: (string | null 
   const unique = Array.from(new Set(ids.filter(Boolean))) as string[];
   const map = new Map<string, AuthorInfo>();
   if (unique.length) {
-    const { data } = await supabase.from("profiles").select("id, full_name").in("id", unique);
-    (data || []).forEach((p: { id: string; full_name: string | null }) => {
+    // Other students' profiles are private, so names come from public_profiles (name and stats only).
+    const pub = await supabase.rpc("public_profiles", { p_ids: unique });
+    const data = pub.error ? (await supabase.from("profiles").select("id, full_name").in("id", unique)).data : pub.data;
+    ((data || []) as { id: string; full_name: string | null }[]).forEach((p: { id: string; full_name: string | null }) => {
       const name = p.full_name?.trim() || UNKNOWN.name;
       map.set(p.id, { name, avatar_initial: name.charAt(0).toUpperCase() });
     });

@@ -188,9 +188,12 @@ export default function GroupChatPage() {
     }
 
     const ids = (memberRows || []).map((m: { user_id: string }) => m.user_id);
-    const { data: profiles } = ids.length
-      ? await supabase.from("profiles").select("id, full_name, year_of_study").in("id", ids)
-      : { data: [] };
+    // Other members' profiles are private; public_profiles gives just names and year.
+    let profiles: { id: string; full_name: string | null; year_of_study: string | null }[] = [];
+    if (ids.length) {
+      const pub = await supabase.rpc("public_profiles", { p_ids: ids });
+      profiles = (pub.error ? (await supabase.from("profiles").select("id, full_name, year_of_study").in("id", ids)).data : pub.data) || [];
+    }
     const profileMap = new Map((profiles || []).map((p: { id: string; full_name: string | null; year_of_study: string | null }) => [p.id, p]));
     setMembers(
       (memberRows || []).map((m: { user_id: string; role: string | null }) => ({

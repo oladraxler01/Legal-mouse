@@ -53,13 +53,16 @@ export default function ProfileSheet() {
   useEffect(() => {
     if (!id) return;
     let alive = true;
-    createClient()
-      .from("profiles")
-      // Only what a public profile shows: never email, school or student ID.
-      .select("full_name, year_of_study, current_streak, longest_streak, contributions, answers_given, cases_reviewed")
-      .eq("id", id)
-      .maybeSingle()
-      .then(({ data: p }) => alive && setData({ for: id, p: (p as Pub) || null }));
+    const db = createClient();
+    // Only what a public profile shows: never email, school or student ID.
+    db.rpc("public_profiles", { p_ids: [id] }).then(async ({ data: rows, error }) => {
+      let p = ((rows as Pub[] | null) || [])[0] || null;
+      if (error) {
+        const own = await db.from("profiles").select("full_name, year_of_study, current_streak, longest_streak, contributions, answers_given, cases_reviewed").eq("id", id).maybeSingle();
+        p = (own.data as Pub) || null;
+      }
+      if (alive) setData({ for: id, p });
+    });
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setId(null);
     window.addEventListener("keydown", onKey);
     return () => {
