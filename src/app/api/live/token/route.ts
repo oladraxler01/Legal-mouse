@@ -1,3 +1,4 @@
+import { ALLOWED_VOICES } from "@/lib/voices";
 import { GoogleGenAI, Modality, Type } from "@google/genai";
 import { getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
 import { limitResponse, spendQuota, voicePausedResponse } from "@/lib/pro";
@@ -15,7 +16,7 @@ Answer from Nigerian law: the Constitution of the Federal Republic of Nigeria 19
 If the student is interrupted or changes topic, follow them. If they ask to open a part of the app, call the open_page tool and say briefly that you are taking them there.
 Speak in clear Nigerian-friendly English and understand Nigerian accents and Pidgin phrases, but reply in standard English.`;
 
-export async function POST() {
+export async function POST(req: Request) {
   const user = await getSessionUser();
   if (!user) return unauthorizedResponse();
   const paused = await voicePausedResponse();
@@ -29,6 +30,8 @@ export async function POST() {
   if (!keys.length || process.env.LIVE_CALL_DISABLED === "1") {
     return Response.json({ error: "Call mode is not set up." }, { status: 503 });
   }
+  const body = await req.json().catch(() => ({}));
+  const voiceName = typeof body?.voice === "string" && ALLOWED_VOICES.has(body.voice) ? body.voice : process.env.GEMINI_LIVE_VOICE || "Puck";
   const model = process.env.GEMINI_LIVE_MODEL || "gemini-2.5-flash-native-audio-preview-12-2025";
   const now = Date.now();
 
@@ -45,7 +48,7 @@ export async function POST() {
             config: {
               responseModalities: [Modality.AUDIO],
               systemInstruction: SYSTEM,
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: process.env.GEMINI_LIVE_VOICE || "Puck" } } },
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
               inputAudioTranscription: {},
               outputAudioTranscription: {},
               tools: [

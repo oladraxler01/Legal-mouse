@@ -3,7 +3,8 @@ import { bumpUsage, handleLimit } from "@/lib/proClient";
 
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence, useMotionValue } from "framer-motion";
-import { X, Mic, MicOff, PhoneOff } from "lucide-react";
+import { X, Mic, MicOff, PhoneOff, AudioLines } from "lucide-react";
+import VoicePicker from "@/components/voice/VoicePicker";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import { useVoice } from "@/lib/useVoice";
@@ -53,6 +54,7 @@ export default function LegalMouseAvatar() {
   const recognitionRef = useRef<any>(null);
   const voice = useVoice();
   // Call mode (Gemini Live): a real two-way voice call. Falls back to tap-to-talk if unavailable.
+  const [voiceSheet, setVoiceSheet] = useState(false);
   const call = useLiveCall({ onNavigate: (path) => router.push(path) });
   const endCall = call.end;
 
@@ -436,7 +438,15 @@ export default function LegalMouseAvatar() {
             </div>
 
             {/* ── Mic Button (Bottom) ────────────────────────── */}
-            <div className="p-4 border-t border-outline-variant/10 bg-surface-container flex items-center justify-center">
+            <div className="relative p-4 border-t border-outline-variant/10 bg-surface-container flex items-center justify-center">
+              {!call.active && (
+                <button
+                  onClick={() => setVoiceSheet(true)}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 rounded-full bg-surface-container-high px-3 py-2 text-xs font-bold text-on-surface cursor-pointer"
+                >
+                  <AudioLines size={14} /> Voice
+                </button>
+              )}
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.92 }}
@@ -465,6 +475,8 @@ export default function LegalMouseAvatar() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {voiceSheet && <VoicePicker title="Pick a voice" sub="For your calls with Legal Mouse. Tap play to hear it." slots={[{ slot: "call" }]} onClose={() => setVoiceSheet(false)} />}
 
       {/* ── Floating launcher: drag to move, tap to open ──────── */}
       <AnimatePresence>

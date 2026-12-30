@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getVoicePref } from "@/lib/voices";
 import { GoogleGenAI, Modality, type LiveServerMessage, type Session } from "@google/genai";
 import { bumpUsage, handleLimit } from "@/lib/proClient";
 import { LIVE_PAGES } from "./livePages";
@@ -164,7 +165,7 @@ export function useLiveCall({ onNavigate }: { onNavigate?: (path: string) => voi
       micCtxRef.current = micCtx;
       await Promise.all([outCtx.resume(), micCtx.resume()]);
 
-      const res = await fetch("/api/live/token", { method: "POST" });
+      const res = await fetch("/api/live/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice: getVoicePref("call") }) });
       if (res.status === 402) {
         handleLimit(res, await res.json().catch(() => ({})));
         throw Object.assign(new Error("limit"), { limit: true });

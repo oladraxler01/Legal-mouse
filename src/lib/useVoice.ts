@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getVoicePref } from "@/lib/voices";
 
 /** Who is speaking. Each role has its own natural Gemini voice (see /api/tts). */
 export type VoiceRole = "mouse" | "judge" | "arbitrator" | "counsel" | "narrator";
@@ -9,8 +10,16 @@ export type VoiceRole = "mouse" | "judge" | "arbitrator" | "counsel" | "narrator
 const audioCache = new Map<string, Promise<Blob | null>>();
 let aiVoiceAvailable = true; // flips to false after a 401/429/503 so we stop retrying this session
 
-function fetchSpeech(text: string, role: VoiceRole): Promise<Blob | null> {
-  const key = `${role}::${text}`;
+/** The student's chosen voice for this speaker, if they picked one. */
+function chosenVoice(role: VoiceRole): string | undefined {
+  if (role === "judge" || role === "arbitrator") return getVoicePref("judge");
+  if (role === "counsel") return getVoicePref("counsel");
+  return undefined;
+}
+
+function fetchSpeech(text: string, role: VoiceRole, voiceName?: string): Promise<Blob | null> {
+  const voice = voiceName || chosenVoice(role);
+  const key = `${role}:${voice || ""}::${text}`;
   const cached = audioCache.get(key);
   if (cached) return cached;
   const request = (async () => {
@@ -19,7 +28,7 @@ function fetchSpeech(text: string, role: VoiceRole): Promise<Blob | null> {
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, role }),
+        body: JSON.stringify({ text, role, voice }),
       });
       if (!res.ok) {
         if ([401, 429, 503].includes(res.status)) aiVoiceAvailable = false;
@@ -37,8 +46,8 @@ function fetchSpeech(text: string, role: VoiceRole): Promise<Blob | null> {
 }
 
 /** Starts loading speech early so it plays without a wait. */
-export function prefetchSpeech(text: string, role: VoiceRole = "mouse") {
-  void fetchSpeech(text, role);
+export function prefetchSpeech(text: string, role: VoiceRole = "mouse", voiceName?: string) {
+  void fetchSpeech(text, role, voiceName);
 }
 
 /**
@@ -124,7 +133,7 @@ export function useVoice() {
   }, []);
 
   const speak = useCallback(
-    async (text: string, role: VoiceRole = "mouse"): Promise<boolean> => {
+    async (text: string, role: VoiceRole = "mouse", voiceName?: string): Promise<boolean> => {
       stop();
       const token = tokenRef.current;
       const chunks = splitForSpeech(text);
@@ -132,8 +141,8 @@ export function useVoice() {
       setSpeaking(true);
 
       for (let i = 0; i < chunks.length; i++) {
-        const blob = await fetchSpeech(chunks[i], role);
-        if (i + 1 < chunks.length) fetchSpeech(chunks[i + 1], role); // prefetch the next sentence while this one plays
+        const blob = await fetchSpeech(chunks[i], role, voiceName);
+        if (i + 1 < chunks.length) fetchSpeech(chunks[i + 1], role, voiceName); // prefetch the next sentence while this one plays
         if (token !== tokenRef.current) return false;
 
         if (!blob) {

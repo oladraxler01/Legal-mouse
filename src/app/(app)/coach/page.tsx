@@ -16,7 +16,8 @@ import {
   ChevronUp,
   Clock,
   Hand,
-  ArrowRight, Loader2 } from "lucide-react";
+  ArrowRight, Loader2, AudioLines } from "lucide-react";
+import VoicePicker from "@/components/voice/VoicePicker";
 import { createClient } from "@/lib/supabase";
 import ProcedureBriefing from "./ProcedureBriefing";
 import ModeChooser from "./ModeChooser";
@@ -360,6 +361,7 @@ function CoachPageContent() {
 
   /* ── Courtroom voices: counsel and the bench each have their own natural voice ── */
   const courtVoice = useVoice();
+  const [voiceSheet, setVoiceSheet] = useState(false);
   const benchRole: VoiceRole = caseNature === "ARBITRATION" ? "arbitrator" : "judge";
   const speakText = (text: string, onEnd: () => void, role: VoiceRole = "counsel") => {
     courtVoice.speak(text, role).then((finished) => {
@@ -960,6 +962,22 @@ Extra Context: ${activeSimulationContext}
             <Clock className="w-4 h-4 text-amber-400" />
             <span className={isOverTime ? "text-red-500" : "text-amber-400"}>{timerDisplay}</span>
           </span>
+          <button
+            onClick={() => setVoiceSheet(true)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-surface-container-high px-3 py-1.5 text-xs font-bold text-on-surface cursor-pointer"
+          >
+            <AudioLines className="w-3.5 h-3.5" /> Voices
+          </button>
+          {voiceSheet && (
+            <VoicePicker
+              title="Court voices"
+              slots={[
+                { slot: "judge", label: "Judge's voice" },
+                { slot: "counsel", label: "Opposing counsel's voice" },
+              ]}
+              onClose={() => setVoiceSheet(false)}
+            />
+          )}
           <div className="hidden md:block h-4 w-px bg-outline-variant" />
           <span className="hidden md:inline px-3 py-1 bg-surface-container-high text-on-surface-variant text-[10px] font-bold rounded-full uppercase tracking-widest border border-outline-variant/20">
             Counsel for Appellant

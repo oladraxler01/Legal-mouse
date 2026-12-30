@@ -19,6 +19,22 @@ export async function GET() {
     fast_model: process.env.CLAUDE_FAST_MODEL || "claude-haiku-5-5",
     smart_model: process.env.CLAUDE_SMART_MODEL || "claude-sonnet-5-6",
   };
+  // Which Google voice models the Gemini key can use (to pick the best ones).
+  const gKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  report.voice_models_in_use = [
+    `read-aloud: ${process.env.GEMINI_TTS_MODEL || "gemini-2.5-pro-preview-tts"}`,
+    `calls: ${process.env.GEMINI_LIVE_MODEL || "gemini-2.5-flash-native-audio-preview-12-2025"}`,
+  ].join(" | ");
+  if (gKey) {
+    try {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": gKey }, cache: "no-store" });
+      const body = (await r.json().catch(() => ({}))) as { models?: { name: string }[] };
+      const names = (body.models || []).map((m) => m.name.replace("models/", "")).filter((n) => /tts|audio|live/i.test(n));
+      report.google_voice_models_available = names.length ? names.join(", ") : `none listed (status ${r.status})`;
+    } catch (err) {
+      report.google_voice_models_available = "couldn't check: " + (err instanceof Error ? err.message.slice(0, 120) : "error");
+    }
+  }
   if (!key) return Response.json(report);
   try {
     const res = await new Anthropic({ maxRetries: 0, timeout: 30_000 }).messages.create({

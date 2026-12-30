@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -21,11 +21,18 @@ import {
   Users,
   Volume2,
   VolumeX,
+  AudioLines,
+  Ear,
+  EarOff,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import { useMockTrial } from "@/lib/useMockTrial";
 import { useVoice } from "@/lib/useVoice";
 import { useCourtRoom, type CourtMessage } from "@/components/mockTrial/useCourtRoom";
+import { useCourtTranscriber } from "@/components/mockTrial/useCourtTranscriber";
+import TrialJudgmentCard, { type TrialJudgmentData } from "@/components/mockTrial/TrialJudgmentCard";
+import VoicePicker from "@/components/voice/VoicePicker";
+import { getVoicePref } from "@/lib/voices";
 import { CASE_TYPE_LABELS, groupTitles, seatsFor, type SeatGroup } from "@/lib/mockTrial";
 import { PROCEDURES, type ProcedureNature } from "@/app/(app)/coach/procedures";
 
@@ -45,10 +52,24 @@ export default function CourtroomPage() {
   const voice = useVoice();
   const [banner, setBanner] = useState<{ text: string; kind: "announce" | "ruling" } | null>(null);
   const [readRulingsAloud, setReadRulingsAloud] = useState(true);
+  // What the AI Judge has heard, plus its rulings, in order.
+  const [feed, setFeed] = useState<{ id: string; kind: "line" | "ruling"; from: string; seat: string; text: string }[]>([]);
+  const [judgment, setJudgment] = useState<TrialJudgmentData | null>(null);
   const onMessage = useCallback(
     (m: CourtMessage) => {
+      if (m.type === "line") {
+        setFeed((f) => (f.some((x) => x.id === m.id) ? f : [...f, { id: m.id, kind: "line" as const, from: m.from, seat: m.seat, text: m.text }].slice(-300)));
+        return;
+      }
+      if (m.type === "judgment") {
+        setJudgment(m.judgment as TrialJudgmentData);
+        return;
+      }
       setBanner({ text: m.text, kind: m.type });
-      if (m.type === "ruling" && readRulingsAloud) voice.speak(m.text, trial?.case_type === "arbitration" ? "arbitrator" : "judge");
+      if (m.type === "ruling") {
+        setFeed((f) => [...f, { id: `r${Date.now()}${Math.random()}`, kind: "ruling" as const, from: m.from, seat: "", text: m.text }].slice(-300));
+        if (readRulingsAloud) voice.speak(m.text, trial?.case_type === "arbitration" ? "arbitrator" : "judge", m.voice);
+      }
     },
     [readRulingsAloud, voice, trial?.case_type]
   );
@@ -65,11 +86,96 @@ export default function CourtroomPage() {
     send,
     moderate,
     audioHost,
+    micTrack,
   } = useCourtRoom(trialId, onMessage);
 
-  const [exhibits, setExhibits] = useState<Exhibit[]>([]);
+  /* ── The AI Judge listens ─────────────────────────── */
   const [aiQuestion, setAiQuestion] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
+  const [autoRule, setAutoRule] = useState(true);
+  const [judgeVoiceSheet, setJudgeVoiceSheet] = useState(false);
+  const [judging, setJudging] = useState(false);
+  const meNow = people.find((p) => p.isLocal);
+  const aiJudge = !!trial?.ai_judge;
+  useCourtTranscriber({
+    enabled: aiJudge && courtStatus === "connected" && !!meNow?.canSpeak && !!meNow?.micOn,
+    speaking: !!meNow?.speaking,
+    getTrack: micTrack,
+    onText: (text) => {
+      if (!meNow) return;
+      void send({ type: "line", id: `${meNow.identity}-${Date.now()}`, from: meNow.name, seat: meNow.seatLabel, text, at: Date.now() });
+    },
+  });
+
+  const rulingBusy = useRef(false);
+  const ruledOn = useRef(new Set<string>());
+  const feedRef = useRef(feed);
+  useEffect(() => {
+    feedRef.current = feed;
+  }, [feed]);
+
+  const ruleOn = useCallback(
+    async (question: string) => {
+      if (!trial || rulingBusy.current) return false;
+      rulingBusy.current = true;
+      setAiBusy(true);
+      const stageNames = PROCEDURES[trial.case_type.toUpperCase() as ProcedureNature].phases.flatMap((p) => p.steps.map((x) => x.title));
+      const res = await fetch("/api/coach/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          transcript: question,
+          courtTurn: "JUDICIAL_INTERLOCUTORY",
+          caseNature: trial.case_type.toUpperCase(),
+          documents: { case: trial.title, facts: trial.case_file?.facts, stage: stageNames[Math.min(trial.current_stage, stageNames.length - 1)] },
+        }),
+      }).catch(() => null);
+      const data = res ? await res.json().catch(() => ({})) : {};
+      rulingBusy.current = false;
+      setAiBusy(false);
+      const ruling = data.responseSpeech || data.text;
+      if (!ruling) {
+        setCourtError("The AI Judge couldn't rule just now. Try again.");
+        return false;
+      }
+      await send({ type: "ruling", text: ruling, from: trial.case_type === "arbitration" ? "AI Arbitrator" : "AI Judge", voice: getVoicePref("judge") });
+      return true;
+    },
+    [trial, send, setCourtError]
+  );
+
+  // One browser (the person running the court) watches for objections and asks the AI Judge to rule.
+  useEffect(() => {
+    if (!aiJudge || !isModerator || !autoRule) return;
+    const last = feed[feed.length - 1];
+    if (!last || last.kind !== "line" || ruledOn.current.has(last.id) || !/\bobject(ion|s|ing)?\b/i.test(last.text)) return;
+    ruledOn.current.add(last.id);
+    // Wait a moment so the rest of the objection (and any reply) is heard too.
+    const t = setTimeout(() => {
+      const recent = feedRef.current.slice(-12).map((x) => `${x.kind === "ruling" ? "BENCH" : `${x.seat} (${x.from})`}: ${x.text}`);
+      void ruleOn(`An objection has just been raised in court. Rule on it now, briefly, as the presiding judge.\n\nWHAT WAS SAID:\n${recent.join("\n")}`);
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [feed, aiJudge, isModerator, autoRule, ruleOn]);
+
+  async function finalJudgment() {
+    if (!trial) return;
+    const lines = feed.filter((x) => x.kind === "line").map((x) => ({ from: x.from, seat: x.seat, text: x.text }));
+    if (lines.length < 3) return setCourtError("The AI Judge hasn't heard enough yet. Counsel need to speak with their mic on first.");
+    setJudging(true);
+    const res = await fetch("/api/mock-trials/judgment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lines, caseNature: trial.case_type.toUpperCase(), title: trial.title, facts: trial.case_file?.facts }),
+    }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    setJudging(false);
+    if (!res?.ok || !data.outcome) return setCourtError(data.error || "The judgment couldn't be written. Try again.");
+    await send({ type: "judgment", from: "AI Judge", judgment: data });
+    voice.speak(`${data.outcome}. ${data.summary}`, trial.case_type === "arbitration" ? "arbitrator" : "judge", getVoicePref("judge"));
+  }
+
+  const [exhibits, setExhibits] = useState<Exhibit[]>([]);
   const [exhibitForm, setExhibitForm] = useState({ description: "", tendered_by: "" });
 
   /* ── Exhibits (live) ─────────────────────────────── */
@@ -135,24 +241,8 @@ export default function CourtroomPage() {
   }
 
   async function askAiJudge() {
-    if (!aiQuestion.trim() || !trial) return;
-    setAiBusy(true);
-    const res = await fetch("/api/coach/analyze", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        transcript: aiQuestion.trim(),
-        courtTurn: "JUDICIAL_INTERLOCUTORY",
-        caseNature: trial.case_type.toUpperCase(),
-        documents: { case: trial.title, facts: trial.case_file?.facts, stage: stages[stageIndex] },
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setAiBusy(false);
-    const ruling = data.responseSpeech || data.text;
-    if (!ruling) return setCourtError("The AI Judge couldn't rule just now. Try again.");
-    setAiQuestion("");
-    await send({ type: "ruling", text: ruling, from: trial.case_type === "arbitration" ? "AI Arbitrator" : "AI Judge" });
+    if (!aiQuestion.trim()) return;
+    if (await ruleOn(aiQuestion.trim())) setAiQuestion("");
   }
 
   async function addExhibit() {
@@ -316,6 +406,38 @@ export default function CourtroomPage() {
         </button>
       )}
 
+      {aiJudge && (
+        <section className="mb-4 rounded-2xl border border-outline-variant/20 bg-surface-container-low overflow-hidden">
+          <div className={`flex items-center gap-2 px-4 py-2.5 text-sm font-bold ${autoRule || !isModerator ? "bg-green-500/10 text-green-700 dark:text-green-400" : "bg-surface-container text-on-surface-variant"}`}>
+            <span className={`w-2 h-2 rounded-full ${autoRule || !isModerator ? "bg-green-500 animate-pulse" : "bg-outline"}`} />
+            {meNow?.micOn && meNow.canSpeak ? "The AI Judge is listening to you" : "The AI Judge is listening"}
+            <span className="ml-auto text-[11px] font-semibold text-on-surface-variant">{feed.filter((x) => x.kind === "line").length} lines heard</span>
+          </div>
+          <div className="max-h-72 overflow-y-auto px-4 py-2 space-y-2.5 flex flex-col-reverse">
+            {[...feed].reverse().map((x) =>
+              x.kind === "ruling" ? (
+                <div key={x.id} className="rounded-2xl bg-[#1E1838] text-white px-3.5 py-2.5">
+                  <p className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
+                    <Gavel className="w-3.5 h-3.5" /> {x.from}
+                  </p>
+                  <p className="text-sm leading-snug">{x.text}</p>
+                </div>
+              ) : (
+                <div key={x.id}>
+                  <p className="text-[11px] font-bold text-primary">
+                    {x.seat} · {x.from}
+                  </p>
+                  <p className="text-sm text-on-surface leading-snug">{x.text}</p>
+                </div>
+              )
+            )}
+            {feed.length === 0 && (
+              <p className="text-xs text-on-surface-variant py-2">What counsel and witnesses say with their mic on appears here. Say &quot;Objection&quot; and the AI Judge will rule out loud.</p>
+            )}
+          </div>
+        </section>
+      )}
+
       <div className="grid lg:grid-cols-[1fr_320px] gap-6">
         {/* Courtroom */}
         <div className="space-y-5">
@@ -429,8 +551,35 @@ export default function CourtroomPage() {
                 </details>
               </div>
               {trial.ai_judge && (
+                <div className="space-y-2">
+                  <button
+                    onClick={() => setAutoRule((v) => !v)}
+                    className="w-full flex items-center justify-between gap-3 rounded-xl bg-surface-container-lowest border border-outline-variant/20 px-3 py-2.5 text-left cursor-pointer"
+                  >
+                    <span className="min-w-0">
+                      <b className="flex items-center gap-1.5 text-sm">{autoRule ? <Ear className="w-4 h-4 text-green-600" /> : <EarOff className="w-4 h-4" />} AI Judge rules on objections</b>
+                      <span className="block text-[11px] text-on-surface-variant">{autoRule ? "On: it rules out loud when it hears \"Objection\"" : "Off: it only rules when you ask"}</span>
+                    </span>
+                    <span className={`w-10 h-6 rounded-full relative shrink-0 ${autoRule ? "bg-primary" : "bg-outline-variant"}`}>
+                      <span className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${autoRule ? "right-1" : "left-1"}`} />
+                    </span>
+                  </button>
+                  <button onClick={() => setJudgeVoiceSheet(true)} className="w-full flex items-center gap-2 rounded-xl bg-surface-container-lowest border border-outline-variant/20 px-3 py-2.5 text-sm font-bold cursor-pointer">
+                    <AudioLines className="w-4 h-4 text-primary" /> Judge&apos;s voice
+                  </button>
+                  <button
+                    onClick={finalJudgment}
+                    disabled={judging}
+                    className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#1E1838] text-white text-sm font-bold disabled:opacity-60 cursor-pointer"
+                  >
+                    {judging ? <Loader2 className="w-4 h-4 animate-spin" /> : <Gavel className="w-4 h-4" />}
+                    {judging ? "The AI Judge is writing the judgment…" : "Close the case and get the final judgment"}
+                  </button>
+                </div>
+              )}
+              {trial.ai_judge && (
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-2">Ask the AI Judge to rule</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-2">Or ask the AI Judge to rule</p>
                   <textarea
                     value={aiQuestion}
                     onChange={(e) => setAiQuestion(e.target.value)}
@@ -550,6 +699,8 @@ export default function CourtroomPage() {
           </div>
         </div>
       )}
+      {judgment && <TrialJudgmentCard data={judgment} onClose={() => setJudgment(null)} />}
+      {judgeVoiceSheet && <VoicePicker title="Judge's voice" sub="Everyone in court hears the AI Judge in this voice." slots={[{ slot: "judge" }]} onClose={() => setJudgeVoiceSheet(false)} />}
       {isAudience && (
         <p className="mt-6 text-center text-sm text-on-surface-variant">You&apos;re listening from the gallery. Audience members can&apos;t speak during the hearing.</p>
       )}

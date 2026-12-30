@@ -24,9 +24,20 @@ export interface CourtPerson {
   hand: boolean;
 }
 
+/** What the AI Judge heard one person say. */
+export interface CourtLine {
+  id: string;
+  from: string;
+  seat: string;
+  text: string;
+  at: number;
+}
+
 export type CourtMessage =
   | { type: "announce"; text: string; from: string }
-  | { type: "ruling"; text: string; from: string };
+  | { type: "ruling"; text: string; from: string; voice?: string }
+  | ({ type: "line" } & CourtLine)
+  | { type: "judgment"; from: string; judgment: unknown };
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -202,5 +213,11 @@ export function useCourtRoom(trialId: string, onMessage: (m: CourtMessage) => vo
     audioHostRef.current = el;
   }, []);
 
-  return { status, error, setError, people, isModerator, connect, leave, setMic, setHand, send, moderate, audioHost };
+  /** This person's own microphone, for the AI Judge's transcript. */
+  const micTrack = useCallback(
+    () => roomRef.current?.localParticipant.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack || null,
+    []
+  );
+
+  return { status, error, setError, people, isModerator, connect, leave, setMic, setHand, send, moderate, audioHost, micTrack };
 }

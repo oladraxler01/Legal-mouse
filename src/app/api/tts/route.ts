@@ -1,3 +1,4 @@
+import { ALLOWED_VOICES } from "@/lib/voices";
 import { GoogleGenAI } from "@google/genai";
 import { getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
 
@@ -40,11 +41,14 @@ function pcmToWav(pcm: Buffer): Buffer {
 export async function POST(req: Request) {
   if (!(await getSessionUser())) return unauthorizedResponse();
 
-  const { text, role = "mouse" } = await req.json().catch(() => ({}));
+  const { text, role = "mouse", voice } = await req.json().catch(() => ({}));
   if (!text || typeof text !== "string" || !text.trim()) {
     return Response.json({ error: "No text provided." }, { status: 400 });
   }
   const preset = VOICES[(role as VoiceRole) in VOICES ? (role as VoiceRole) : "mouse"];
+  const voiceName = typeof voice === "string" && ALLOWED_VOICES.has(voice) ? voice : preset.voice;
+  // Best quality first; the faster model is the backup if it's busy or unavailable.
+  const models = [...new Set([process.env.GEMINI_TTS_MODEL || "gemini-2.5-pro-preview-tts", "gemini-2.5-flash-preview-tts"])];
 
   const keys = [process.env.GOOGLE_GENERATIVE_AI_API_KEY, process.env.GEMINI_API_KEY_BACKUP, process.env.GEMINI_API_KEY_EMERGENCY].filter(
     (k): k is string => !!k
@@ -56,15 +60,15 @@ export async function POST(req: Request) {
   let quotaHit = false;
 
   // Try each configured key in turn, so one key running out doesn't change the voice.
-  for (const apiKey of keys) {
+  for (const model of models) for (const apiKey of keys) {
     try {
       const ai = new GoogleGenAI({ apiKey });
       const response = await ai.models.generateContent({
-        model: process.env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts",
+        model,
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         config: {
           responseModalities: ["AUDIO"],
-          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: preset.voice } } },
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
         },
       });
 
