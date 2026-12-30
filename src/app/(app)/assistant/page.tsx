@@ -105,6 +105,14 @@ export default function AssistantPage() {
   const [storage, setStorage] = useState<"cloud" | "local" | null>(null);
   const [currentId, setCurrentId] = useState<string>(() => newId());
   const [input, setInput] = useState("");
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  // Grow the message box with the text (up to about 6 lines, then it scrolls).
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [input]);
   const [isLoading, setIsLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [openFiles, setOpenFiles] = useState<Record<string, boolean>>({});
@@ -708,21 +716,29 @@ export default function AssistantPage() {
               }}
               className="relative"
             >
-              <div className="relative h-[58px] md:h-[68px] bg-surface-container-high border border-outline-variant/10 rounded-3xl flex items-center pl-5 pr-2 md:px-5 gap-3 shadow-lg md:shadow-2xl focus-within:border-primary/50">
+              <div className="relative min-h-[58px] md:min-h-[68px] bg-surface-container-high border border-outline-variant/10 rounded-3xl flex items-end py-2 md:py-3 pl-5 pr-2 md:px-5 gap-3 shadow-lg md:shadow-2xl focus-within:border-primary/50">
                 <button
                   type="button"
                   onClick={() => (slotsLeft ? setAttachOpen(true) : alert(`A brief can hold ${MAX_DOCS_PER_BRIEF} documents. Start a new brief for more.`))}
                   aria-label="Add a document"
-                  className="-ml-2 md:-ml-1 w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 hover:bg-primary/20 cursor-pointer"
+                  className="mb-0.5 md:mb-0 -ml-2 md:-ml-1 w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 hover:bg-primary/20 cursor-pointer"
                 >
                   <Paperclip className="w-[18px] h-[18px]" />
                 </button>
-                <input
-                  type="text"
+                <textarea
+                  ref={boxRef}
+                  rows={1}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Computer: Enter sends, Shift+Enter is a new line. Phone: Enter is a new line, tap Send to send.
+                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
                   placeholder={readyDocs.length ? "Ask about your document..." : "Ask a legal question..."}
-                  className="flex-1 min-w-0 bg-transparent outline-none text-on-surface text-base font-body placeholder:text-on-surface-variant/40"
+                  className="flex-1 min-w-0 self-center resize-none max-h-40 overflow-y-auto py-2 leading-6 bg-transparent outline-none text-on-surface text-base font-body placeholder:text-on-surface-variant/40"
                 />
                 <button
                   type="submit"
