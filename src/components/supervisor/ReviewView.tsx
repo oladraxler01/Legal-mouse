@@ -5,6 +5,7 @@ import { AlertTriangle, BookMarked, CheckCircle2, CheckSquare, HelpCircle, Loade
 import { createClient } from "@/lib/supabase";
 import { SCORE_AREAS, SEVERITY, countBySeverity, toParagraphs, type ScoreArea, type Severity } from "@/lib/supervisor";
 import type { SvComment, SvProject, SvSubmission } from "@/lib/useSvProject";
+import AiCheckCard from "./AiCheckCard";
 import { SeverityBadge, SeverityCounts, btn, btnGhost, card, input } from "./ui";
 
 const AUTH_STATUS: Record<string, { label: string; tone: string }> = {
@@ -227,6 +228,8 @@ export default function ReviewView({ project, submissions, comments, isOwner, is
                 ))}
               </div>
             </div>
+
+            <AiCheckCard submissionId={sub.id} check={r.ai_check} canRun={isOwner} fileLabel={sub.label} onDone={reload} onJump={goPara} />
 
             <div className="grid lg:grid-cols-2 gap-5">
               <div className={card}>

@@ -2,7 +2,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText } from "ai";
 import { claudeText, tryClaude } from "@/lib/claude";
 import { naltPromptBlock } from "@/lib/naltRules";
-import { SCORE_AREAS, type Blueprint, type BlueprintReview, type ChapterReview, type ReviewIssue } from "@/lib/supervisor";
+import { SCORE_AREAS, aiLevel, type AiCheck, type Blueprint, type BlueprintReview, type ChapterReview, type ReviewIssue } from "@/lib/supervisor";
 
 const KEYS = () =>
   [process.env.GOOGLE_GENERATIVE_AI_API_KEY, process.env.NEXT_PUBLIC_GEMINI_API_KEY, process.env.GEMINI_API_KEY_BACKUP, process.env.GEMINI_API_KEY_EMERGENCY].filter(Boolean) as string[];
@@ -171,4 +171,35 @@ ${numbered}`;
     questions_to_consider: data.questions_to_consider || [],
     model,
   };
+}
+
+/* ── AI writing check ─────────────────────────────────── */
+export async function checkAiWriting(project: { title: string; level?: string | null }, label: string, paragraphs: string[]) {
+  const system = `You review LL.B project chapters by Nigerian law students and estimate which paragraphs read like unedited AI-generated text.
+You cannot know for certain who wrote anything. Give an honest estimate from the writing itself and never accuse the student.
+Signals of AI-like writing: generic filler ("in today's ever-evolving landscape", "it is crucial to note", "plays a pivotal role", "delve", "furthermore… in conclusion"), smooth but empty sentences, claims with no Nigerian authority or pinpoint citation, text that could be about any country, repeated structure, lists without analysis, invented-sounding citations.
+Signals of a student's own writing: specific Nigerian cases, statutes and sections; the student's own argument and opinion; links to their research questions; natural variation (small errors are normal and NOT evidence either way).
+Many Nigerian students write formal English: formality alone is not a sign of AI.
+For each flagged paragraph give a short verbatim quote (under 25 words), why it reads like AI, and a concrete fix the student can do themselves. Never rewrite the paragraph for them.
+Return ONLY raw JSON: {"score": 0-100 (share of the chapter that reads AI-like, weighted by length), "summary": one or two plain sentences, "flagged": [{"paragraph": number, "level": "medium"|"high", "quote": "...", "why": "...", "fix": "..."}], "checklist": [3-5 short actions]}. Flag at most 12 paragraphs, highest first. If nothing reads AI-like, return a low score and an empty list.`;
+  const prompt = `Project: ${project.title}${project.level ? ` (${project.level})` : ""}
+Chapter: ${label}
+
+${paragraphs.map((p, i) => `[${i + 1}] ${p}`).join("\n\n").slice(0, 110_000)}`;
+  const { data } = await askJson<{ score: number; summary: string; flagged: AiCheck["flagged"]; checklist: string[] }>(system, prompt, ["gemini-2.5-flash", "gemini-2.5-pro"], 0.1);
+  const score = Math.max(0, Math.min(100, Math.round(Number(data.score) || 0)));
+  const flagged = (Array.isArray(data.flagged) ? data.flagged : [])
+    .filter((f) => f && Number(f.paragraph) >= 1 && Number(f.paragraph) <= paragraphs.length)
+    .slice(0, 12)
+    .map((f) => ({ paragraph: Number(f.paragraph), level: f.level === "high" ? ("high" as const) : ("medium" as const), quote: String(f.quote || "").slice(0, 220), why: String(f.why || ""), fix: String(f.fix || "") }));
+  const check: AiCheck = {
+    score,
+    level: aiLevel(score),
+    summary: String(data.summary || ""),
+    paragraphs: paragraphs.length,
+    flagged,
+    checklist: (Array.isArray(data.checklist) ? data.checklist : []).map(String).slice(0, 6),
+    checked_at: new Date().toISOString(),
+  };
+  return check;
 }

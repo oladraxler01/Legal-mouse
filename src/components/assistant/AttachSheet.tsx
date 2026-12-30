@@ -1,11 +1,24 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Camera, FileText, Folder, Loader2, Search, Upload, X } from "lucide-react";
+import { Camera, FileText, Folder, Loader2, Lock, Search, Upload, X } from "lucide-react";
 import { createClient } from "@/lib/supabase";
-import { NOTE_TAG_PREFIX, isNoteTag } from "@/lib/noteFolders";
+import { NOTE_FOLDERS, folderForTag, isNoteTag } from "@/lib/noteFolders";
+import { FREE_TOPICS } from "@/lib/courses";
+import { showLocked, useMyCourses } from "@/lib/coursesClient";
 
-type Note = { id: string; title: string; course_tag: string | null };
+type Note = { id: string; title: string; course_tag: string | null; created_at: string };
+type Group = { slug: string; name: string; notes: (Note & { proLocked: boolean })[] };
+type Section = { key: "free" | "paid" | "locked" | "all"; title: string; chip?: string; groups: Group[] };
+
+const SECTION_STYLE = {
+  free: "text-green-700 dark:text-green-400",
+  paid: "text-primary",
+  locked: "text-on-surface-variant",
+  all: "text-on-surface-variant",
+} as const;
+const CHIP_STYLE = { free: "bg-green-500/10 text-green-700 dark:text-green-400", paid: "bg-primary/10 text-primary", locked: "", all: "" } as const;
+const LOCKED_PREVIEW = 3;
 
 /** "Add a document": choose a file, take a photo, or use one of the Summary Notes. */
 export default function AttachSheet({
@@ -29,16 +42,44 @@ export default function AttachSheet({
     if (!picking || notes) return;
     createClient()
       .from("notes")
-      .select("id, title, course_tag")
-      .order("title")
-      .limit(500)
+      .select("id, title, course_tag, created_at")
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(2000)
       .then(({ data }) => setNotes(((data as Note[]) || []).filter((n) => isNoteTag(n.course_tag))));
   }, [picking, notes]);
 
-  const shown = useMemo(() => {
+  const status = useMyCourses();
+
+  // Free courses first, then the ones they paid for, then the rest with a padlock.
+  const sections = useMemo<Section[]>(() => {
+    if (!notes) return [];
     const t = q.trim().toLowerCase();
-    return (notes || []).filter((n) => !t || n.title.toLowerCase().includes(t) || (n.course_tag || "").toLowerCase().includes(t)).slice(0, 80);
-  }, [notes, q]);
+    const byCourse = new Map<string, Note[]>();
+    for (const n of notes) {
+      const f = folderForTag(n.course_tag);
+      if (!f) continue;
+      byCourse.set(f.slug, [...(byCourse.get(f.slug) || []), n]); // already in topic order
+    }
+    const groups: Group[] = NOTE_FOLDERS.filter((f) => byCourse.has(f.slug)).map((f) => {
+      const name = f.label || f.name;
+      const list = byCourse.get(f.slug)!.map((n, i) => ({ ...n, proLocked: !!status?.enabled && !status.pro && i >= FREE_TOPICS }));
+      return { slug: f.slug, name, notes: t ? list.filter((n) => n.title.toLowerCase().includes(t) || name.toLowerCase().includes(t)) : list };
+    }).filter((g) => g.notes.length);
+    if (!status?.enabled) return [{ key: "all", title: "Summary Notes", groups }];
+    const pick = (keep: (slug: string) => boolean) => groups.filter((g) => keep(g.slug));
+    return ([
+      { key: "free", title: "Your courses", chip: "Free", groups: pick((s) => status.picked.includes(s)) },
+      { key: "paid", title: "Courses you added", chip: "Paid", groups: pick((s) => status.paid.includes(s) && !status.picked.includes(s)) },
+      { key: "locked", title: "Not unlocked yet", groups: pick((s) => !status.mine.includes(s)) },
+    ] as Section[]).filter((x) => x.groups.length);
+  }, [notes, q, status]);
+  const price = status?.price ?? 500;
+
+  function unlock(course: string, locked: "course" | "pro") {
+    onClose();
+    showLocked({ locked, course });
+  }
 
   const opt = "w-full flex items-center gap-3.5 py-3 px-1 text-left border-b border-outline-variant/10 last:border-0 cursor-pointer";
   const ic = "w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0";
@@ -82,15 +123,54 @@ export default function AttachSheet({
             </label>
             <div className="mt-2 overflow-y-auto min-h-0 -mx-1 px-1">
               {notes === null && <p className="py-4 text-sm text-on-surface-variant flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading notes…</p>}
-              {notes && shown.length === 0 && <p className="py-4 text-sm text-on-surface-variant">No notes found.</p>}
-              {shown.map((n) => (
-                <button key={n.id} onClick={() => onNote(n)} className="w-full flex items-center gap-3 py-2.5 text-left border-b border-outline-variant/10 cursor-pointer">
-                  <FileText className="w-4 h-4 text-primary shrink-0" />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-on-surface truncate">{n.title}</span>
-                    {n.course_tag && <span className="block text-[11px] text-on-surface-variant truncate">{n.course_tag.replace(NOTE_TAG_PREFIX, "")}</span>}
-                  </span>
-                </button>
+              {notes && sections.length === 0 && <p className="py-4 text-sm text-on-surface-variant">No notes found.</p>}
+              {sections.map((sec) => (
+                <div key={sec.key}>
+                  <p className={`mt-4 first:mt-1 mb-1 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 ${SECTION_STYLE[sec.key]}`}>
+                    {sec.title}
+                    {sec.chip && <span className={`normal-case tracking-normal text-[10px] font-bold px-2 py-0.5 rounded-full ${CHIP_STYLE[sec.key]}`}>{sec.chip}</span>}
+                  </p>
+                  {sec.groups.map((g) => {
+                    const locked = sec.key === "locked";
+                    const list = locked ? g.notes.slice(0, LOCKED_PREVIEW) : g.notes;
+                    return (
+                      <div key={g.slug}>
+                        <p className="text-xs font-bold text-on-surface mt-2">{g.name}</p>
+                        {list.map((n) =>
+                          locked ? (
+                            <button key={n.id} onClick={() => unlock(g.slug, "course")} className="w-full flex items-center gap-3 py-2.5 text-left border-b border-outline-variant/10 cursor-pointer">
+                              <Lock className="w-4 h-4 text-on-surface-variant/60 shrink-0" />
+                              <span className="min-w-0 block text-sm font-semibold text-on-surface-variant/60 truncate">{n.title}</span>
+                            </button>
+                          ) : (
+                            <button key={n.id} onClick={() => (n.proLocked ? unlock(g.slug, "pro") : onNote(n))} className="w-full flex items-center gap-3 py-2.5 text-left border-b border-outline-variant/10 cursor-pointer">
+                              <FileText className="w-4 h-4 text-primary shrink-0" />
+                              <span className="min-w-0 flex-1 block text-sm font-semibold text-on-surface truncate">{n.title}</span>
+                              {n.proLocked && (
+                                <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-extrabold rounded-full px-2 py-0.5 bg-amber-500/15 text-amber-700">
+                                  <Lock className="w-2.5 h-2.5" /> Pro
+                                </span>
+                              )}
+                            </button>
+                          )
+                        )}
+                        {locked && (
+                          <div className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-outline-variant/40 bg-surface-container px-3 py-2.5 mt-1.5 mb-1">
+                            <span className="min-w-0">
+                              <b className="block text-sm text-on-surface truncate">{g.name}</b>
+                              <span className="block text-[11px] text-on-surface-variant">
+                                {g.notes.length > LOCKED_PREVIEW ? `${g.notes.length} notes · ` : ""}Topics 1 to {FREE_TOPICS} for this session
+                              </span>
+                            </span>
+                            <button onClick={() => unlock(g.slug, "course")} className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-primary text-on-primary text-xs font-bold px-3.5 py-2 cursor-pointer">
+                              <Lock className="w-3.5 h-3.5" /> Unlock ₦{price.toLocaleString()}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               ))}
             </div>
             <button onClick={() => setPicking(false)} className="mt-3 text-sm font-semibold text-primary self-start cursor-pointer">← Back</button>

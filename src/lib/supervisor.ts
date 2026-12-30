@@ -59,7 +59,22 @@ export interface ChapterReview {
   authorities: { citation: string; status: "format_ok" | "format_issue" | "not_verified" | "unknown_authority"; note: string; library?: { id: string; title: string; type: string } | null }[];
   questions_to_consider: string[];
   model: string;
+  /** AI writing check, added when the student runs it. */
+  ai_check?: AiCheck;
 }
+
+/** An estimate of how much of a chapter reads like AI writing, with what to rewrite. Never proof. */
+export interface AiCheck {
+  score: number; // 0-100
+  level: "low" | "medium" | "high";
+  summary: string;
+  paragraphs: number;
+  flagged: { paragraph: number; level: "medium" | "high"; quote: string; why: string; fix: string }[];
+  checklist: string[];
+  checked_at: string;
+}
+
+export const aiLevel = (score: number): AiCheck["level"] => (score >= 60 ? "high" : score >= 30 ? "medium" : "low");
 
 export const SCORE_AREAS = {
   relevance: "Topic relevance",
