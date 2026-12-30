@@ -27,7 +27,16 @@ async function isPro(userId: string) {
 /** This student's courses for the current session. */
 export async function myCourses(userId: string): Promise<MyCourses> {
   const db = getAdminSupabase();
-  const [{ data: start, error: e1 }, pro] = await Promise.all([db.rpc("lm_session_start", { p_user: userId }), isPro(userId)]);
+  const [{ data: start, error: e1 }, pro, { data: staff }] = await Promise.all([
+    db.rpc("lm_session_start", { p_user: userId }),
+    isPro(userId),
+    db.rpc("is_lm_staff", { p_user: userId }),
+  ]);
+  // Legal Mouse staff (fellow admins) have every course.
+  if (staff === true) {
+    const all = [...COURSE_SLUGS];
+    return { enabled: true, picked: all, paid: [], mine: all, needsPick: false, sessionStart: null, pro: true };
+  }
   if (e1) {
     console.error("Course selection skipped:", e1.message);
     return { enabled: false, picked: [], paid: [], mine: [], needsPick: false, sessionStart: null, pro };
