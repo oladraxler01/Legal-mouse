@@ -177,6 +177,16 @@ html[data-keyboard="open"] .lm-shell {
   top: var(--vv-top, 0px);
   height: var(--vvh, 100dvh) !important;
 }
+/* Bottom sheets with a search box: sit just above the keyboard instead of behind it. */
+html[data-keyboard="open"] .lm-kb-sheet {
+  top: var(--vv-top, 0px);
+  bottom: auto;
+  height: var(--vvh, 100dvh);
+}
+html[data-keyboard="open"] .lm-kb-sheet .lm-kb-panel {
+  max-height: calc(var(--vvh, 100dvh) - 12px);
+  padding-bottom: 0.75rem;
+}
 /* The bottom menu is hidden, so pages no longer leave room for it. */
 html[data-keyboard="open"] .lm-main {
   padding-bottom: 0 !important;

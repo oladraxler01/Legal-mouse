@@ -85,9 +85,9 @@ export default function AttachSheet({
   const ic = "w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0";
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end md:items-center justify-center" role="dialog" aria-label="Add a document">
+    <div className="lm-kb-sheet fixed inset-0 z-[60] flex items-end md:items-center justify-center" role="dialog" aria-label="Add a document">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative w-full md:max-w-md bg-surface-container-lowest rounded-t-3xl md:rounded-3xl p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:pb-5 shadow-2xl max-h-[80dvh] flex flex-col">
+      <div className="lm-kb-panel relative w-full md:max-w-md bg-surface-container-lowest rounded-t-3xl md:rounded-3xl p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:pb-5 shadow-2xl max-h-[80dvh] flex flex-col">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-headline font-bold text-lg text-on-surface">{picking ? "Pick a note" : "Add a document"}</h2>
@@ -119,7 +119,7 @@ export default function AttachSheet({
           <div className="mt-3 flex flex-col min-h-0">
             <label className="flex items-center gap-2 bg-surface-container border border-outline-variant/20 rounded-xl px-3 py-2.5">
               <Search className="w-4 h-4 text-on-surface-variant/60" />
-              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes" className="flex-1 bg-transparent outline-none text-base text-on-surface" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes" className="flex-1 bg-transparent outline-none text-base text-on-surface" />
             </label>
             <div className="mt-2 overflow-y-auto min-h-0 -mx-1 px-1">
               {notes === null && <p className="py-4 text-sm text-on-surface-variant flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading notes…</p>}
