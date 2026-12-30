@@ -8,6 +8,7 @@ import { generateText } from "ai";
 import { getServerSupabase, getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
 import { DOC_MAX_CHARS } from "@/lib/assistantDocs";
 import { limitResponse, refundQuota, spendQuota } from "@/lib/pro";
+import { claudeTranscribe, tryClaude } from "@/lib/claude";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -27,7 +28,14 @@ function geminiKeys() {
 }
 
 /** Scanned PDFs and photos: the AI reads the picture and types out the text. */
+const TRANSCRIBE =
+  "Type out all the text in this document exactly as written, in reading order. " +
+  "Start each page with a line '[Page N]'. A single photo is page 1. " +
+  "Do not summarise, explain or add anything. If there is no readable text, reply with nothing.";
+
 async function transcribe(data: Uint8Array, mediaType: string): Promise<string> {
+  const viaClaude = await tryClaude("transcribe", () => claudeTranscribe(data, mediaType, TRANSCRIBE));
+  if (viaClaude) return viaClaude;
   for (const apiKey of geminiKeys()) {
     try {
       const google = createGoogleGenerativeAI({ apiKey });
@@ -117,9 +125,18 @@ async function readNote(id: string): Promise<Omit<Result, "truncated"> | { error
       const { data: blob } = await getAdminSupabase().storage.from(file.bucket).download(file.path);
       if (blob) {
         const buf = Buffer.from(await blob.arrayBuffer());
-        if (buf.length <= MAX_BYTES && (file.path.toLowerCase().endsWith(".pdf") || blob.type.includes("pdf"))) {
+        const path = file.path.toLowerCase();
+        if (buf.length <= MAX_BYTES && (path.endsWith(".pdf") || blob.type.includes("pdf"))) {
           const pdf = await readPdf(buf);
           if (pdf.text.trim()) return { name, ...pdf };
+        } else if (path.endsWith(".docx") || blob.type.includes("wordprocessingml")) {
+          // Word notes: most Summary Notes are .docx.
+          const mammoth = await import("mammoth");
+          const text = tidy((await mammoth.extractRawText({ buffer: buf })).value);
+          if (text) return { name, pages: null, text };
+        } else if (path.endsWith(".txt") || path.endsWith(".md")) {
+          const text = tidy(buf.toString("utf8"));
+          if (text) return { name, pages: null, text };
         }
       }
     } catch (err) {

@@ -63,3 +63,26 @@ export async function tryClaude<T>(label: string, run: () => Promise<T>): Promis
     return null;
   }
 }
+
+const CLAUDE_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
+type ClaudeImageType = (typeof CLAUDE_IMAGE_TYPES)[number];
+
+/** Types out the text of a scanned PDF or a photo of a page (PDF, JPEG, PNG, WebP or GIF). Throws on failure. */
+export async function claudeTranscribe(data: Uint8Array, mediaType: string, instruction: string): Promise<string> {
+  const b64 = Buffer.from(data).toString("base64");
+  const source =
+    mediaType === "application/pdf"
+      ? ({ type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 } } as const)
+      : CLAUDE_IMAGE_TYPES.includes(mediaType as ClaudeImageType)
+        ? ({ type: "image", source: { type: "base64", media_type: mediaType as ClaudeImageType, data: b64 } } as const)
+        : null;
+  if (!source) throw new Error(`Claude can't read ${mediaType}`);
+  const res = await getClient().messages.create({
+    model: MODEL.fast(),
+    max_tokens: 32000,
+    messages: [{ role: "user", content: [source, { type: "text", text: instruction }] }],
+    output_config: { effort: "low" },
+  });
+  if (res.stop_reason === "refusal") throw new Error("Claude declined this document");
+  return res.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
+}
