@@ -14,6 +14,8 @@ export default function SiteFooter() {
         <Link href="/about">About</Link>
         <Link href="/waitlist">Waitlist</Link>
         <Link href="/install">Install the app</Link>
+        <Link href="/terms">Terms</Link>
+        <Link href="/privacy">Privacy</Link>
       </nav>
       <div className="copy">© {new Date().getFullYear()} Legal Mouse. Built for Nigerian law students.</div>
     </footer>

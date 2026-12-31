@@ -103,6 +103,7 @@ export function accessInviteEmail(p: { name: string; link: string }) {
     <h1 style="${font}margin:0 0 14px;color:#1f1b24;font-size:28px;line-height:1.2;font-weight:800">You're in, ${firstName(p.name)}! &#128640;</h1>
     <p style="${font}margin:0 0 24px;color:#4a4453;font-size:15px;line-height:1.65">Legal Mouse is live! Open the button below on your phone: create your account, then add the app to your home screen. It's your personal invite, so please don't share it.</p>
     ${button(p.link, "Get the app and create my account")}
+    <p style="${font}margin:14px 0 0;color:#6b6475;font-size:14px;line-height:1.5">Or visit our website: <a href="https://legal-mouse.app" style="color:${PURPLE};font-weight:700;text-decoration:none">legal-mouse.app</a></p>
     <p style="${font}margin:18px 0 0;color:#9a93a3;font-size:12px;line-height:1.5">Button not working? Copy this link into your browser:<br><a href="${p.link}" style="color:${PURPLE};word-break:break-all">${p.link}</a></p>
   </td></tr>
   <tr><td style="padding:24px 36px 32px">
@@ -116,7 +117,7 @@ export function accessInviteEmail(p: { name: string; link: string }) {
   return {
     subject: "Your Legal Mouse access is ready 🚀",
     html: layout("Your wait is over: create your Legal Mouse account.", body),
-    text: `You're in, ${(p.name || "").split(" ")[0] || "there"}!\n\nLegal Mouse is live! Open this link on your phone to create your account and add the app (please don't share it):\n${p.link}\n\nThe Legal Mouse Team`,
+    text: `You're in, ${(p.name || "").split(" ")[0] || "there"}!\n\nLegal Mouse is live! Open this link on your phone to create your account and add the app (please don't share it):\n${p.link}\n\nOur website: https://legal-mouse.app\n\nThe Legal Mouse Team`,
   };
 }
 

@@ -11,7 +11,7 @@ export interface Mail {
   text: string;
 }
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://legal-mouse.vercel.app").replace(/\/$/, "");
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://legal-mouse.app").replace(/\/$/, "");
 
 export const emailConfigured = () => !!(process.env.RESEND_API_KEY || (process.env.SMTP_USER && process.env.SMTP_PASS));
 
