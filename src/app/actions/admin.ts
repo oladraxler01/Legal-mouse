@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { timingSafeEqual } from "node:crypto";
 import { redirect } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
-import { NOTE_FOLDERS, folderTag, isNoteTag } from "@/lib/noteFolders";
+import { NOTE_FOLDERS, folderForTag, folderTag, isNoteTag } from "@/lib/noteFolders";
 import { TEMPLATE_FOLDERS } from "@/lib/templateFolders";
 import { grantSvAccess, type SvPlanKind } from "@/lib/svBilling";
 import { ADMIN_COOKIE, ADMIN_SESSION_SECONDS, createAdminToken, verifyAdminToken } from "@/lib/adminSession";
@@ -111,6 +111,22 @@ export interface UploadActionResult {
   data?: any;
 }
 
+/**
+ * Gives the browser a one-time link to upload a file straight to storage. Server actions only
+ * accept about 1MB, so big notes, statutes and templates must not go through the server.
+ */
+export async function adminUploadUrlAction(category: string, fileName: string): Promise<{ path?: string; token?: string; error?: string }> {
+  if (!(await isAdmin())) return { error: "Unauthorized. Please log in as admin." };
+  const dot = fileName.lastIndexOf(".");
+  const ext = dot > 0 ? fileName.slice(dot).toLowerCase().replace(/[^.a-z0-9]/g, "").slice(0, 10) : "";
+  const base = (dot > 0 ? fileName.slice(0, dot) : fileName).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80) || "file";
+  const folder = category.toLowerCase().replace(/[^a-z]+/g, "_").replace(/^_|_$/g, "") || "file";
+  const path = `admin/${folder}/${Date.now()}_${base}${ext}`;
+  const { data, error } = await getAdminSupabase().storage.from("contributions").createSignedUploadUrl(path);
+  if (error || !data) return { error: `Couldn't start the upload: ${error?.message || "unknown error"}` };
+  return { path: data.path, token: data.token };
+}
+
 export async function universalUploadAction(formData: FormData): Promise<UploadActionResult> {
   try {
     // Verify admin session cookie
@@ -125,6 +141,8 @@ export async function universalUploadAction(formData: FormData): Promise<UploadA
     const isExternalLink = formData.get("is_external_link") === "true";
     const externalUrl = (formData.get("external_url") as string)?.trim();
     const file = formData.get("file") as File | null;
+    // Files are uploaded straight to storage by the browser (see adminUploadUrlAction), so big files work.
+    const storedPath = ((formData.get("storage_path") as string) || "").trim();
 
     if (!title) {
       return { success: false, error: "Title is required." };
@@ -138,6 +156,11 @@ export async function universalUploadAction(formData: FormData): Promise<UploadA
         return { success: false, error: "Please provide an external URL." };
       }
       resourceUrl = externalUrl;
+    } else if (storedPath) {
+      if (!/^admin\/[a-z_]+\/[\w.-]+$/.test(storedPath)) {
+        return { success: false, error: "The uploaded file wasn't found. Please try again." };
+      }
+      resourceUrl = supabase.storage.from("contributions").getPublicUrl(storedPath).data.publicUrl;
     } else {
       if (!file || file.size === 0) {
         return { success: false, error: "Please select a file to upload or provide an external link." };
@@ -502,6 +525,60 @@ export async function updateTemplateAction(formData: FormData): Promise<UploadAc
     return { success: true, message: `"${title}" saved in ${folder}.` };
   } catch (err: unknown) {
     return { success: false, error: err instanceof Error ? err.message : "Couldn't save the template." };
+  }
+}
+
+// -------------------------------------------------------------
+// 5b. Manage notes (rename, move to another course folder, replace the file, delete)
+// -------------------------------------------------------------
+
+export interface NoteRow {
+  id: string;
+  title: string;
+  folder: string; // folder slug ("" when the note's tag isn't a known folder)
+  file_url: string | null;
+  created_at: string | null;
+}
+
+export async function listNotesAction(): Promise<NoteRow[]> {
+  try {
+    if (!(await isAdmin())) return [];
+    const { data } = await getAdminSupabase().from("notes").select("id, title, course_tag, file_url, created_at").order("title").limit(5000);
+    return ((data || []) as { id: string; title: string; course_tag: string | null; file_url: string | null; created_at: string | null }[])
+      .filter((n) => isNoteTag(n.course_tag))
+      .map((n) => ({ id: n.id, title: n.title, folder: folderForTag(n.course_tag)?.slug || "", file_url: n.file_url, created_at: n.created_at }));
+  } catch {
+    return [];
+  }
+}
+
+export async function updateNoteAction(id: string, title: string, folderSlug: string): Promise<UploadActionResult> {
+  try {
+    if (!(await isAdmin())) return { success: false, error: "Unauthorized. Please log in as admin." };
+    const name = title.trim();
+    const folder = NOTE_FOLDERS.find((f) => f.slug === folderSlug);
+    if (!id || !name) return { success: false, error: "A note needs a title." };
+    if (!folder) return { success: false, error: "Choose the course folder for this note." };
+    const { error } = await getAdminSupabase().from("notes").update({ title: name, course_tag: folderTag(folder) }).eq("id", id);
+    if (error) return { success: false, error: error.message };
+    return { success: true, message: `"${name}" saved in ${folder.label || folder.name}.` };
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Couldn't save the note." };
+  }
+}
+
+/** Points a note at a new file the browser already uploaded with adminUploadUrlAction. */
+export async function replaceNoteFileAction(id: string, storagePath: string): Promise<UploadActionResult> {
+  try {
+    if (!(await isAdmin())) return { success: false, error: "Unauthorized. Please log in as admin." };
+    if (!id || !/^admin\/[a-z_]+\/[\w.-]+$/.test(storagePath)) return { success: false, error: "The uploaded file wasn't found. Please try again." };
+    const supabase = getAdminSupabase();
+    const url = supabase.storage.from("contributions").getPublicUrl(storagePath).data.publicUrl;
+    const { error } = await supabase.from("notes").update({ file_url: url }).eq("id", id);
+    if (error) return { success: false, error: error.message };
+    return { success: true, message: "File replaced. Students now get the new file." };
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Couldn't replace the file." };
   }
 }
 

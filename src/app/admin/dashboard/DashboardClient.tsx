@@ -34,6 +34,7 @@ import { NOTE_FOLDERS } from "@/lib/noteFolders";
 import { COURSES } from "@/lib/courses";
 import { TEMPLATE_FOLDERS, TEMPLATE_FOLDER_HINTS } from "@/lib/templateFolders";
 import TemplatesManager from "./TemplatesManager";
+import NotesManager from "./NotesManager";
 import ContributionsReview from "./ContributionsReview";
 import SupervisorsReview from "./SupervisorsReview";
 import ContentManager from "./ContentManager";
@@ -44,8 +45,10 @@ import ProManager from "./ProManager";
 import SessionsManager from "./SessionsManager";
 import CampusRaceManager from "./CampusRaceManager";
 import InsightsManager from "./InsightsManager";
+import { createClient } from "@/lib/supabase";
 import { 
   universalUploadAction, 
+  adminUploadUrlAction, 
   postAnnouncementAction, 
   logoutAdminAction, 
   DocumentCategory 
@@ -64,7 +67,7 @@ interface DashboardClientProps {
 }
 
 export default function DashboardClient({ initialAnnouncements = [] }: DashboardClientProps) {
-  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "supervisors" | "content" | "waitlist" | "push" | "ambassadors" | "pro" | "sessions" | "race" | "insights">("uploader");
+  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "notes" | "supervisors" | "content" | "waitlist" | "push" | "ambassadors" | "pro" | "sessions" | "race" | "insights">("uploader");
 
   // -------------------------------------------------------------
   // Universal Uploader State
@@ -132,8 +135,25 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
     formData.set("category", category);
     formData.set("is_external_link", useExternalLink ? "true" : "false");
 
+    // Never send the file through the server (it only takes about 1MB). Upload it straight to storage.
+    formData.delete("file");
+    for (const [k, v] of Array.from(formData.entries())) if (v instanceof File) formData.delete(k);
     if (!useExternalLink && selectedFile) {
-      formData.set("file", selectedFile);
+      const link = await adminUploadUrlAction(category, selectedFile.name);
+      if (!link.path || !link.token) {
+        setUploadFeedback({ type: "error", text: link.error || "Couldn't start the upload." });
+        setUploadLoading(false);
+        return;
+      }
+      const { error: upErr } = await createClient().storage.from("contributions").uploadToSignedUrl(link.path, link.token, selectedFile, {
+        contentType: selectedFile.type || "application/octet-stream",
+      });
+      if (upErr) {
+        setUploadFeedback({ type: "error", text: `Upload failed: ${upErr.message}` });
+        setUploadLoading(false);
+        return;
+      }
+      formData.set("storage_path", link.path);
     }
 
     if (category === "Authorities") {
@@ -264,6 +284,17 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
           Manage Templates
         </button>
         <button
+          onClick={() => setActiveTab("notes")}
+          className={`flex items-center gap-2.5 px-6 py-3 rounded-2xl font-label text-sm font-bold transition-all cursor-pointer ${
+            activeTab === "notes"
+              ? "bg-primary text-on-primary shadow-lg shadow-primary/25"
+              : "bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+          }`}
+        >
+          <BookMarked className="w-4 h-4" />
+          Manage Notes
+        </button>
+        <button
           onClick={() => setActiveTab("supervisors")}
           className={`flex items-center gap-2.5 px-6 py-3 rounded-2xl font-label text-sm font-bold transition-all cursor-pointer ${
             activeTab === "supervisors"
@@ -375,6 +406,8 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
       {activeTab === "insights" && <InsightsManager />}
 
       {activeTab === "templates" && <TemplatesManager />}
+
+      {activeTab === "notes" && <NotesManager />}
 
       {activeTab === "contributions" && <ContributionsReview />}
 
