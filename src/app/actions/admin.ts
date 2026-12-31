@@ -865,38 +865,7 @@ export async function deleteWaitlistAction(id: string): Promise<{ success: boole
 // Waitlist invites: personal sign-up links sent by email
 // -------------------------------------------------------------
 
-export interface InviteResult {
-  success: boolean;
-  error?: string;
-  invited: number;
-  emailed: number;
-  /** Links for anyone whose email didn't send, so the admin can share them by hand. */
-  links: { email: string; link: string; error?: string }[];
-  invitedAt?: string;
-}
-
-async function inviteRows(rows: { id: string; email: string; full_name: string; invite_token: string | null }[]): Promise<InviteResult> {
-  const { randomBytes } = await import("crypto");
-  const { sendEmail, SITE_URL } = await import("@/lib/email");
-  const { accessInviteEmail } = await import("@/lib/emailTemplates");
-  const admin = getAdminSupabase();
-  const invitedAt = new Date().toISOString();
-  const out: InviteResult = { success: true, invited: 0, emailed: 0, links: [], invitedAt };
-  for (const r of rows) {
-    const token = r.invite_token || randomBytes(24).toString("hex");
-    const { error } = await admin.from("waitlist").update({ invite_token: token, invited_at: invitedAt }).eq("id", r.id);
-    if (error) {
-      const missing = error.message.includes("invite_token");
-      return { ...out, success: false, error: missing ? "Run supabase/migrations/20261205_waitlist_invites.sql in Supabase first." : error.message };
-    }
-    out.invited++;
-    const link = `${SITE_URL}/register?invite=${token}`;
-    const sent = await sendEmail({ to: r.email, ...accessInviteEmail({ name: r.full_name, link }) });
-    if (sent.ok) out.emailed++;
-    else out.links.push({ email: r.email, link, error: sent.error });
-  }
-  return out;
-}
+import { inviteRows, type InviteResult } from "@/lib/waitlistInvites";
 
 /** Invite people already on the waitlist (max 50 at a time). Re-sending reuses their link. */
 export async function sendWaitlistInvitesAction(ids: string[]): Promise<InviteResult> {
@@ -905,7 +874,7 @@ export async function sendWaitlistInvitesAction(ids: string[]): Promise<InviteRe
     if (!(await isAdmin())) return { ...empty, error: "Not authorised." };
     if (!ids.length) return { ...empty, success: true };
     if (ids.length > 50) return { ...empty, error: "Invite at most 50 people at a time." };
-    const { data, error } = await getAdminSupabase().from("waitlist").select("id, email, full_name, invite_token").in("id", ids);
+    const { data, error } = await getAdminSupabase().from("waitlist").select("id, email, full_name, invite_token, ref_code").in("id", ids);
     if (error) return { ...empty, error: error.message.includes("invite_token") ? "Run supabase/migrations/20261205_waitlist_invites.sql in Supabase first." : error.message };
     return await inviteRows(data || []);
   } catch (err) {
@@ -923,7 +892,7 @@ export async function inviteByEmailAction(fullName: string, email: string): Prom
     if (name.length < 2) return { ...empty, error: "Enter their name." };
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return { ...empty, error: "Enter a valid email." };
     const admin = getAdminSupabase();
-    const cols = "id, full_name, email, phone, role, institution, level, interests, heard_from, invited_at, created_at, invite_token";
+    const cols = "id, full_name, email, phone, role, institution, level, interests, heard_from, invited_at, created_at, invite_token, ref_code";
     let { data: row } = await admin.from("waitlist").select(cols).eq("email", em).maybeSingle();
     if (!row) {
       const ins = await admin.from("waitlist").insert({ full_name: name, email: em, role: "other", source: "admin-invite" }).select(cols).single();

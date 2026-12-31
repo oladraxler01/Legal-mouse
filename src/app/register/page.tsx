@@ -5,7 +5,9 @@ import { currentRefCode } from "@/lib/refCode";
 import { User, Mail, Lock, ArrowRight, Library, Eye, EyeOff } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import { useEffect, useState } from "react";
-import { WAITLIST_MODE } from "@/lib/waitlistMode";
+import { isWaitlistMode } from "@/lib/waitlistMode";
+
+const WAITLIST_MODE = isWaitlistMode();
 
 type Invite = { state: "checking" } | { state: "none" } | { state: "invalid" } | { state: "ok"; email: string; full_name: string };
 
@@ -66,7 +68,8 @@ export default function RegisterPage() {
       setIsLoading(false);
     } else if (data.session) {
       // Email verification is switched off in Supabase: they are signed in straight away.
-      window.location.href = "/dashboard";
+      // Invited from the email: go back to /install so they add the app to their phone next.
+      window.location.href = new URLSearchParams(window.location.search).get("invite") ? "/install?ready=1" : "/dashboard";
     } else {
       setIsSuccess(true);
       setIsLoading(false);

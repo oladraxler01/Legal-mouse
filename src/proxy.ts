@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/auth-helpers-nextjs";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ADMIN_COOKIE, verifyAdminToken } from "@/lib/adminSession";
-import { WAITLIST_MODE } from "@/lib/waitlistMode";
+import { isWaitlistMode } from "@/lib/waitlistMode";
 
 export async function proxy(req: NextRequest) {
   const res = NextResponse.next();
@@ -86,7 +86,15 @@ export async function proxy(req: NextRequest) {
   }
 
   // Invite-only sign-up: /register without a personal invite link goes to the waitlist.
-  if (WAITLIST_MODE && pathname.startsWith("/register") && !session && !url.searchParams.get("invite")) {
+  const waitlistMode = isWaitlistMode();
+  // After launch, old "Join the waitlist" links go straight to sign-up.
+  if (!waitlistMode && pathname === "/waitlist") {
+    const to = new URL("/register", req.url);
+    const ref = url.searchParams.get("ref");
+    if (ref) to.searchParams.set("ref", ref);
+    return NextResponse.redirect(to);
+  }
+  if (waitlistMode && pathname.startsWith("/register") && !session && !url.searchParams.get("invite")) {
     return NextResponse.redirect(new URL("/waitlist", req.url));
   }
 
@@ -119,5 +127,6 @@ export const config = {
     "/race/:path*",
     "/login",
     "/register",
+    "/waitlist",
   ],
 };

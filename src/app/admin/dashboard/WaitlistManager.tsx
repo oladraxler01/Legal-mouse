@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, Copy, Download, Link2, Loader2, Mail, Phone, Search, Send, Trash2, UserPlus, X } from "lucide-react";
-import { deleteWaitlistAction, emailStatusAction, inviteByEmailAction, sendTestEmailAction, listWaitlistAction, markWaitlistInvitedAction, sendWaitlistInvitesAction, type InviteResult, type WaitlistEntry } from "@/app/actions/admin";
+import { deleteWaitlistAction, emailStatusAction, inviteByEmailAction, sendTestEmailAction, listWaitlistAction, markWaitlistInvitedAction, sendWaitlistInvitesAction, type WaitlistEntry } from "@/app/actions/admin";
+import type { InviteResult } from "@/lib/waitlistInvites";
 
 const ROLE_LABEL: Record<string, string> = { student: "Student", lecturer: "Lecturer", lawyer: "Lawyer", other: "Other" };
 const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -50,7 +51,7 @@ export default function WaitlistManager() {
 
   async function copyLink(r: WaitlistEntry) {
     if (!r.invite_token) return;
-    await navigator.clipboard.writeText(`${window.location.origin}/register?invite=${r.invite_token}`);
+    await navigator.clipboard.writeText(`${window.location.origin}/install?invite=${r.invite_token}${r.ref_code ? `&ref=${r.ref_code}` : ""}`);
     setCopied(r.id);
     setTimeout(() => setCopied((c) => (c === r.id ? null : c)), 2000);
   }
