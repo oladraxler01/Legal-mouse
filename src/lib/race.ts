@@ -180,6 +180,8 @@ export function matchSchool(typed: string | null | undefined): string | null {
     (s: LawSchool) => t === norm(s.name) || t === norm(schoolOption(s)) || t.startsWith(norm(s.name) + " "),
     (s: LawSchool) => [s.label, s.short].some((k) => k.length >= 3 && words.has(norm(k))),
     (s: LawSchool) => { const c = core(s.name); return c.length >= 4 && ct.startsWith(` ${c} `); },
+    // Spelling without the hyphen or space ("Alhikmah" for "Al-Hikmah").
+    (s: LawSchool) => { const c = core(s.name).replace(/ /g, ""); return c.length >= 4 && core(typed).replace(/ /g, "").startsWith(c); },
   ]) {
     const r = pick(f);
     if (r !== null) return r || null;

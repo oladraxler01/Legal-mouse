@@ -23,7 +23,7 @@ export default function RaceActivator() {
         }
         fetch("/api/race/activate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ device }) })
           .then((r) => r.json())
-          .then((r) => r.ok && localStorage.setItem(done, "1"))
+          .then((r) => r.ok && r.counted && localStorage.setItem(done, "1")) // not matched yet: check again next time
           .catch(() => {});
       });
   }, []);

@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   if (error) return Response.json({ ok: false });
   if (data?.length) return Response.json({ ok: true, counted: true });
   const { data: existing } = await db.from("race_referrals").select("user_id").eq("user_id", user.id).maybeSingle();
-  if (existing) return Response.json({ ok: true, counted: false }); // already counted before
+  if (existing) return Response.json({ ok: true, counted: true }); // already counted before
 
   // 2. No code: match their email to the waitlist, then their school to that school's ambassador.
   const email = (user.email || "").toLowerCase();
@@ -34,8 +34,9 @@ export async function POST(req: Request) {
   const { data: w } = await db.from("waitlist").select("institution, ref_code").ilike("email", email).limit(1).maybeSingle();
   const school = matchSchool((w as { institution?: string | null } | null)?.institution);
   if (!school) return Response.json({ ok: true, counted: false });
-  const { data: ambs } = await db.from("race_ambassadors").select("user_id, code, pre_race_waiting").eq("school", school).eq("status", "approved");
-  const list = (ambs || []) as { user_id: string; code: string; pre_race_waiting: number | null }[];
+  // Ambassadors' schools may be spelled differently ("Alhikmah University"), so match those too.
+  const { data: ambs } = await db.from("race_ambassadors").select("user_id, code, school, pre_race_waiting").eq("status", "approved");
+  const list = ((ambs || []) as { user_id: string; code: string; school: string; pre_race_waiting: number | null }[]).filter((a) => a.school === school || matchSchool(a.school) === school);
   if (list.length !== 1 || list[0].user_id === user.id) return Response.json({ ok: true, counted: false });
   const a = list[0];
   const ins = await db.from("race_referrals").insert({ user_id: user.id, ambassador_id: a.user_id, code: a.code, activated_at: now, device_id: device, ip });
