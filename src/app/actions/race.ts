@@ -21,8 +21,9 @@ const friendly = (m?: string) => (m && /race_/i.test(m) && /does not exist|schem
 export type RaceAmbassador = {
   user_id: string; full_name: string; email: string; student_id: string | null; code: string | null; school: string;
   level: string | null; whatsapp: string | null; status: "pending" | "approved" | "declined" | "paused"; source: string;
-  applied_at: string; approved_at: string | null; joined: number; waiting: number; today: number; top_device_count: number;
+  applied_at: string; approved_at: string | null; joined: number; waiting: number; today: number; top_device_count: number; pre_race: number;
 };
+export type SchoolSignups = { school: string; signups: number; given_to: string | null; given_at: string | null };
 export type FormApplication = { id: string; full_name: string; email: string; school: string; level: string | null; whatsapp: string; created_at: string; has_account: boolean };
 export type PassPerson = { user_id: string; full_name: string; email: string; school: string; pass: "Approved" | "Pass ended" | "On pass" };
 export type RaceReferral = {
@@ -120,7 +121,7 @@ export async function listRaceAction(): Promise<{ race: RaceAmbassador[]; passPe
     const db = await guard();
     const { data, error } = await db.rpc("race_admin_list");
     if (error) return { race: [], passPeople: [], error: friendly(error.message) };
-    const race = ((data || []) as RaceAmbassador[]).map((r) => ({ ...r, joined: Number(r.joined), waiting: Number(r.waiting), today: Number(r.today), top_device_count: Number(r.top_device_count) }));
+    const race = ((data || []) as RaceAmbassador[]).map((r) => ({ ...r, joined: Number(r.joined), waiting: Number(r.waiting), today: Number(r.today), top_device_count: Number(r.top_device_count), pre_race: Number(r.pre_race || 0) }));
     const inRace = new Set(race.map((r) => r.user_id));
 
     const { data: amb } = await db.from("ambassadors").select("user_id, email, full_name, approved_at, pass_id").not("user_id", "is", null);
@@ -329,5 +330,29 @@ export async function setReferralRemovedAction(studentId: string, removed: boole
     return error ? { error: friendly(error.message) } : {};
   } catch (e) {
     return { error: friendly((e as Error).message) };
+  }
+}
+
+/** Schools whose ambassador isn't on the race yet, with their pre-race sign-ups. */
+export async function listSchoolSignupsAction(): Promise<{ rows: SchoolSignups[]; missingSql?: boolean }> {
+  try {
+    const db = await guard();
+    const { data, error } = await db.from("race_school_signups").select("school, signups, given_to, given_at").order("signups", { ascending: false }).order("school");
+    if (error) return { rows: [], missingSql: /does not exist|schema cache|not find/i.test(error.message) };
+    return { rows: (data || []) as SchoolSignups[] };
+  } catch {
+    return { rows: [] };
+  }
+}
+
+/** Gives a school's pre-race sign-ups to an ambassador (they go into Waiting). */
+export async function giveSchoolSignupsAction(school: string, ambassadorId: string): Promise<{ error?: string; added?: number }> {
+  try {
+    const db = await guard();
+    const { data, error } = await db.rpc("race_give_school", { p_school: school, p_ambassador: ambassadorId });
+    if (error) return { error: friendly(error.message) };
+    return { added: Number(data) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Something went wrong." };
   }
 }

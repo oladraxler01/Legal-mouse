@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { ArrowLeft, Check, Clock, Copy, Download, Megaphone, PauseCircle, Share2, Target, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import { LAW_SCHOOLS, schoolOption, RACE_ENDS_LABEL, RACE_LEVELS, RACE_PRIZES, naira, raceEnded, refLink, schoolLabel } from "@/lib/race";
@@ -17,12 +16,48 @@ type Me = {
   today: number | null;
   next_name: string | null;
   next_joined: number | null;
+  next_waiting: number | null;
 };
-type Row = { rank: number; name: string; school: string; joined: number; is_me: boolean | null };
+type Row = { rank: number; name: string; school: string; joined: number; waiting: number; is_me: boolean | null };
 
 function Rank({ n }: { n: number }) {
   const tone = n === 1 ? "bg-[#fdf3d8] text-[#a36f00]" : n === 2 ? "bg-[#eef1f4] text-[#5f6872]" : n === 3 ? "bg-[#f8ebdf] text-[#97571f]" : "bg-surface-container-high text-on-surface-variant";
   return <span className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-xs font-extrabold ${tone}`}>{n}</span>;
+}
+
+/** Everyone on the race, in order. */
+function Board({ rows }: { rows: Row[] }) {
+  return (
+    <section className="px-4 mt-5">
+      <div className="flex items-center justify-between mb-2.5">
+        <h2 className="font-headline font-extrabold text-base">Everyone on the race</h2>
+        <span className="text-xs font-semibold text-on-surface-variant">Updates every minute</span>
+      </div>
+      <div className="bg-surface-container-lowest border border-outline-variant/15 rounded-2xl overflow-hidden divide-y divide-outline-variant/10">
+        {rows.length === 0 && <p className="px-4 py-6 text-center text-sm text-on-surface-variant">No ambassadors on the race yet.</p>}
+        {rows.map((r) => {
+          const prize = r.rank <= 3 ? RACE_PRIZES[r.rank - 1] : null;
+          return (
+            <div key={r.rank} className={`flex items-center gap-3 px-3 py-2.5 ${r.is_me ? "bg-primary/5" : ""}`}>
+              <Rank n={r.rank} />
+              <div className="flex-1 min-w-0">
+                <b className="flex items-center gap-1.5 text-sm min-w-0">
+                  <span className="truncate">{r.is_me ? "You" : r.name}</span>
+                  {prize && <span className="shrink-0 text-[10px] font-extrabold text-[#a36f00] bg-[#fdf3d8] rounded-md px-1.5 py-px">{naira(prize)}</span>}
+                </b>
+                <span className="text-[11px] text-on-surface-variant">{schoolLabel(r.school)}</span>
+              </div>
+              <div className="text-right shrink-0">
+                <span className="font-headline font-extrabold text-primary block leading-tight">{Number(r.joined)}</span>
+                <span className="text-[10px] text-on-surface-variant block">joined</span>
+                {Number(r.waiting) > 0 && <span className="text-[10.5px] font-bold text-amber-600 block">{Number(r.waiting)} waiting</span>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 export default function RacePage() {
@@ -32,13 +67,14 @@ export default function RacePage() {
   const [board, setBoard] = useState<Row[]>([]);
   const [name, setName] = useState("");
   const [copied, setCopied] = useState(false);
+  const [applying, setApplying] = useState(false);
 
   const load = useCallback(async () => {
     const supabase = createClient();
     const [{ data: u }, mine, lb] = await Promise.all([
       supabase.auth.getUser(),
       supabase.rpc("race_me"),
-      supabase.rpc("race_leaderboard", { p_limit: 5 }),
+      supabase.rpc("race_leaderboard", { p_limit: 300 }),
     ]);
     if (mine.error && /race_me|function|schema cache/i.test(mine.error.message)) setMissing(true);
     setMe(((mine.data as Me[] | null) || [])[0] || null);
@@ -71,14 +107,43 @@ export default function RacePage() {
   }
 
   const approved = me && (me.status === "approved" || me.status === "paused") && me.code;
-  if (!approved) return <Apply me={me} name={name} onDone={load} />;
+  if (!approved) {
+    if (applying && me?.status !== "pending") return <Apply me={me} name={name} onBack={() => setApplying(false)} onDone={() => { setApplying(false); load(); }} />;
+    return (
+      <div className="min-h-screen bg-surface text-on-surface pb-32 max-w-2xl">
+        <section className="bg-gradient-to-br from-[#6e00c1] to-[#4a0086] text-white px-5 pt-6 pb-6 md:rounded-b-3xl">
+          <div className="text-[11px] font-extrabold tracking-[0.14em] opacity-80">CAMPUS RACE</div>
+          <h1 className="font-headline text-2xl font-extrabold mt-2">Who&apos;s leading right now</h1>
+          <div className="text-sm opacity-90 mt-1 flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {board.length} ambassador{board.length === 1 ? "" : "s"} · ends {RACE_ENDS_LABEL}</div>
+          <div className="flex flex-wrap gap-1.5 mt-3">
+            {RACE_PRIZES.map((p, i) => <span key={p} className="bg-white/15 rounded-lg px-2.5 py-1.5 text-[11.5px] font-bold">{ordinal(i + 1)} {naira(p)}</span>)}
+          </div>
+        </section>
+        {me?.status === "pending" && (
+          <div className="mx-4 mt-4 rounded-2xl border border-green-200 bg-green-50 text-green-900 px-4 py-3 text-sm flex gap-2">
+            <Check className="w-5 h-5 shrink-0" /> Application sent for {schoolLabel(me.school)}. You&apos;ll get a notification when you&apos;re approved.
+          </div>
+        )}
+        <Board rows={board} />
+        {me?.status !== "pending" && !raceEnded() && (
+          <div className="px-4 mt-5">
+            <button onClick={() => setApplying(true)} className="w-full h-12 rounded-xl bg-primary text-on-primary font-bold flex items-center justify-center gap-2 cursor-pointer">
+              <Megaphone className="w-4 h-4" /> Become your campus ambassador
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const link = refLink(me.code!);
   const joined = me.joined ?? 0;
   const rank = me.rank ?? 0;
   const ended = raceEnded();
   const prizeAbove = rank > 1 && rank - 1 <= 3 ? RACE_PRIZES[rank - 2] : null;
-  const gap = me.next_joined != null ? me.next_joined - joined + 1 : 0;
+  // Before launch everyone has 0 joined, so the gap is in Waiting.
+  const byJoined = me.next_joined != null && me.next_joined > joined;
+  const gap = me.next_joined == null ? 0 : byJoined ? me.next_joined - joined + 1 : Math.max(1, (me.next_waiting ?? 0) - (me.waiting ?? 0) + 1);
   const share = async () => {
     const text = `Study law smarter with Legal Mouse: notes for your courses, cases, statutes and an AI legal assistant. Join with my code ${me.code}:`;
     if (navigator.share) {
@@ -92,8 +157,6 @@ export default function RacePage() {
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
   };
-  const rows = board.slice(0, 5);
-  const inTop = rows.some((r) => r.is_me);
 
   return (
     <div className="min-h-screen bg-surface text-on-surface pb-32 max-w-2xl">
@@ -115,7 +178,7 @@ export default function RacePage() {
           ) : rank === 1 ? (
             <><Trophy className="w-4 h-4 shrink-0" /> You&apos;re in 1st place. Keep going to stay ahead.</>
           ) : me.next_name ? (
-            <><Target className="w-4 h-4 shrink-0" /><span><b>{gap} more</b> to pass {me.next_name} for {ordinal(rank - 1)} place{prizeAbove ? ` and ${naira(prizeAbove)}` : ""}</span></>
+            <><Target className="w-4 h-4 shrink-0" /><span><b>{gap} more{byJoined ? "" : " sign-ups"}</b> to pass {me.next_name} for {ordinal(rank - 1)} place{prizeAbove ? ` and ${naira(prizeAbove)}` : ""}</span></>
           ) : (
             <><Target className="w-4 h-4 shrink-0" /> Share your code to get your first students.</>
           )}
@@ -179,32 +242,7 @@ export default function RacePage() {
         </div>
       </section>
 
-      <section className="px-4 mt-5">
-        <div className="flex items-center justify-between mb-2.5">
-          <h2 className="font-headline font-extrabold text-base">Top 5</h2>
-          <span className="text-xs font-semibold text-on-surface-variant">Updates every minute</span>
-        </div>
-        <div className="bg-surface-container-lowest border border-outline-variant/15 rounded-2xl overflow-hidden divide-y divide-outline-variant/10">
-          {rows.map((r) => (
-            <div key={r.rank} className={`flex items-center gap-3 px-3 py-2.5 ${r.is_me ? "bg-primary/5" : ""}`}>
-              <Rank n={r.rank} />
-              <div className="flex-1 min-w-0">
-                <b className="block text-sm truncate">{r.is_me ? "You" : r.name}</b>
-                <span className="text-[11px] text-on-surface-variant">{schoolLabel(r.school)}</span>
-              </div>
-              <span className="font-headline font-extrabold text-primary">{r.joined}</span>
-            </div>
-          ))}
-          {!inTop && rank > 0 && (
-            <div className="flex items-center gap-3 px-3 py-2.5 bg-primary/5">
-              <Rank n={rank} />
-              <div className="flex-1"><b className="block text-sm">You</b><span className="text-[11px] text-on-surface-variant">{schoolLabel(me.school)}</span></div>
-              <span className="font-headline font-extrabold text-primary">{joined}</span>
-            </div>
-          )}
-        </div>
-        <Link href="/ambassadors" className="block text-center text-xs font-bold text-primary mt-3">See the Campus Race page</Link>
-      </section>
+      <Board rows={board} />
     </div>
   );
 }
@@ -213,7 +251,7 @@ function ordinal(n: number) {
   return n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`;
 }
 
-function Apply({ me, name, onDone }: { me: Me | null; name: string; onDone: () => void }) {
+function Apply({ me, name, onBack, onDone }: { me: Me | null; name: string; onBack: () => void; onDone: () => void }) {
   const [school, setSchool] = useState(me?.school || "");
   const [other, setOther] = useState("");
   const [level, setLevel] = useState("");
@@ -221,21 +259,6 @@ function Apply({ me, name, onDone }: { me: Me | null; name: string; onDone: () =
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-
-  if (me?.status === "pending") {
-    return (
-      <div className="min-h-screen bg-surface px-5 py-8 max-w-lg">
-        <Link href="/ambassadors" className="inline-flex items-center gap-2 font-bold text-sm mb-6"><ArrowLeft className="w-5 h-5" /> Campus Race</Link>
-        <div className="bg-surface-container-lowest border border-outline-variant/15 rounded-3xl p-6 text-center">
-          <span className="w-14 h-14 rounded-full bg-green-600 text-white flex items-center justify-center mx-auto"><Check className="w-7 h-7" /></span>
-          <h1 className="font-headline text-2xl font-extrabold mt-4">Application sent</h1>
-          <p className="text-sm text-on-surface-variant mt-2 leading-relaxed">
-            We&apos;re checking your application for {schoolLabel(me.school)}. You&apos;ll get a notification when you&apos;re approved, and your code will appear here.
-          </p>
-        </div>
-      </div>
-    );
-  }
 
   const ended = raceEnded();
   const finalSchool = school === "Other" ? other.trim() : school;
@@ -254,7 +277,7 @@ function Apply({ me, name, onDone }: { me: Me | null; name: string; onDone: () =
 
   return (
     <div className="min-h-screen bg-surface text-on-surface px-4 py-5 pb-32 max-w-lg">
-      <Link href="/ambassadors" className="inline-flex items-center gap-2 font-bold text-sm mb-4"><ArrowLeft className="w-5 h-5" /> Campus Race</Link>
+      <button onClick={onBack} className="inline-flex items-center gap-2 font-bold text-sm mb-4 cursor-pointer"><ArrowLeft className="w-5 h-5" /> Campus Race</button>
       <h1 className="font-headline text-2xl font-extrabold leading-tight">Become your campus ambassador</h1>
       <p className="text-sm text-on-surface-variant mt-2 leading-relaxed">
         Invite law students from your school. The top 3 ambassadors on {RACE_ENDS_LABEL} win {RACE_PRIZES.map(naira).join(", ")}.

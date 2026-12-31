@@ -4,8 +4,8 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { CircleCheck, Download, Flag, PauseCircle, PlayCircle, RotateCcw, Search, Trash2, UserPlus, X } from "lucide-react";
 import {
   addByEmailAction, addToRaceAction, approveApplicationAction, approveFormApplicationAction, declineApplicationAction, declineFormApplicationAction, listFormApplicationsAction, listRaceAction, listReferralsAction,
-  removeFromRaceAction, setPausedAction, setReferralRemovedAction,
-  type FormApplication, type PassPerson, type RaceAmbassador, type RaceReferral,
+  removeFromRaceAction, setPausedAction, setReferralRemovedAction, listSchoolSignupsAction, giveSchoolSignupsAction,
+  type SchoolSignups, type FormApplication, type PassPerson, type RaceAmbassador, type RaceReferral,
 } from "@/app/actions/race";
 import { LAW_SCHOOLS, schoolOption, RACE_ENDS_AT, RACE_ENDS_LABEL, RACE_GOAL, schoolLabel } from "@/lib/race";
 
@@ -50,9 +50,12 @@ export default function CampusRaceManager() {
   const [byEmail, setByEmail] = useState({ show: false, target: "", school: "" });
   const [msg, setMsg] = useState<string | null>(null);
   const [now, setNow] = useState(0);
+  const [schools, setSchools] = useState<SchoolSignups[]>([]);
+  const [give, setGive] = useState<Record<string, string>>({}); // school → ambassador
 
   const load = useCallback(async () => {
-    const [r, fa] = await Promise.all([listRaceAction(), listFormApplicationsAction()]);
+    const [r, fa, ss] = await Promise.all([listRaceAction(), listFormApplicationsAction(), listSchoolSignupsAction()]);
+    setSchools(ss.rows);
     setForms(fa.rows);
     setFormsSql(!!fa.missingSql);
     setRace(r.race);
@@ -94,7 +97,7 @@ export default function CampusRaceManager() {
     () =>
       race
         .filter((r) => r.status === "approved" || r.status === "paused")
-        .sort((a, b) => b.joined - a.joined || Date.parse(a.approved_at || a.applied_at) - Date.parse(b.approved_at || b.applied_at)),
+        .sort((a, b) => b.joined - a.joined || b.waiting - a.waiting || Date.parse(a.approved_at || a.applied_at) - Date.parse(b.approved_at || b.applied_at)),
     [race]
   );
   const shown = board.filter((r) => {
@@ -214,12 +217,12 @@ export default function CampusRaceManager() {
             <thead>
               <tr className="text-left text-[10.5px] uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/20">
                 <th className="py-2 pr-2">#</th><th className="py-2 pr-2">Ambassador</th><th className="py-2 pr-2">School</th><th className="py-2 pr-2">Code</th>
-                <th className="py-2 pr-2">Joined</th><th className="py-2 pr-2">Waiting</th><th className="py-2">Status</th>
+                <th className="py-2 pr-2">Joined</th><th className="py-2 pr-2">Waiting</th><th className="py-2 pr-2" title="Sign-ups from before the race, inside Waiting">Before race</th><th className="py-2">Status</th>
               </tr>
             </thead>
             <tbody>
               {shown.length === 0 && (
-                <tr><td colSpan={7} className="py-6 text-center text-on-surface-variant">{board.length ? "No match." : "No ambassadors yet. Approve an application or add people below."}</td></tr>
+                <tr><td colSpan={8} className="py-6 text-center text-on-surface-variant">{board.length ? "No match." : "No ambassadors yet. Approve an application or add people below."}</td></tr>
               )}
               {shown.map((r) => {
                 const rank = board.indexOf(r) + 1;
@@ -232,7 +235,8 @@ export default function CampusRaceManager() {
                       <td className="py-2.5 pr-2">{schoolLabel(r.school)}</td>
                       <td className="py-2.5 pr-2"><span className="font-mono text-xs font-bold bg-surface-container-high px-2 py-1 rounded">{r.code}</span></td>
                       <td className="py-2.5 pr-2 font-headline font-extrabold text-primary">{r.joined}</td>
-                      <td className="py-2.5 pr-2">{r.waiting}</td>
+                      <td className="py-2.5 pr-2 font-bold">{r.waiting}</td>
+                      <td className="py-2.5 pr-2 text-on-surface-variant">{r.pre_race || 0}</td>
                       <td className="py-2.5">
                         {r.status === "paused" ? (
                           <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg bg-surface-container-high text-on-surface-variant"><PauseCircle className="w-3.5 h-3.5" /> Paused</span>
@@ -245,7 +249,7 @@ export default function CampusRaceManager() {
                     </tr>
                     {open === r.user_id && (
                       <tr className="bg-surface-container-low">
-                        <td colSpan={7} className="p-3">
+                        <td colSpan={8} className="p-3">
                           <div className="flex flex-wrap gap-2 mb-3 text-xs">
                             {waLink(r.whatsapp) && <a href={waLink(r.whatsapp)!} target="_blank" rel="noreferrer" className="h-8 px-3 rounded-lg bg-green-600 text-white font-bold flex items-center">WhatsApp {r.whatsapp}</a>}
                             <button disabled={busy} onClick={() => run(() => setPausedAction(r.user_id, r.status !== "paused"))} className="h-8 px-3 rounded-lg border border-outline-variant/40 font-bold flex items-center gap-1 cursor-pointer">
@@ -295,6 +299,55 @@ export default function CampusRaceManager() {
         </div>
         <p className="text-[11.5px] text-on-surface-variant mt-2">Tap an ambassador to see who joined with their code, remove fake sign-ups, or pause their code.</p>
       </section>
+
+      {schools.length > 0 && (
+        <section className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4">
+          <h3 className="font-headline font-extrabold">Schools whose ambassador isn&apos;t on the race yet</h3>
+          <p className="text-xs text-on-surface-variant mt-1 mb-3">
+            Sign-ups from before the race, highest first ({schools.filter((s) => !s.given_to).reduce((n, s) => n + s.signups, 0)} left to give). When their ambassador is on the race, pick them and press Give. The number goes into their Waiting.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-[10.5px] uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/20"><th className="py-2 pr-2">#</th><th className="py-2 pr-2">School</th><th className="py-2 pr-2">Sign-ups</th><th className="py-2">Give to ambassador</th></tr></thead>
+              <tbody>
+                {schools.map((s, i) => {
+                  const owner = s.given_to ? board.find((b) => b.user_id === s.given_to) : null;
+                  return (
+                    <tr key={s.school} className="border-b border-outline-variant/10">
+                      <td className="py-2.5 pr-2 font-bold">{i + 1}</td>
+                      <td className="py-2.5 pr-2">{s.school}</td>
+                      <td className="py-2.5 pr-2 font-headline font-extrabold text-primary">{s.signups}</td>
+                      <td className="py-2.5">
+                        {s.given_to ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg bg-green-50 text-green-700"><CircleCheck className="w-3.5 h-3.5" /> Given to {owner ? owner.full_name || owner.email : "an ambassador"}</span>
+                        ) : (
+                          <div className="flex gap-2 items-center">
+                            <select value={give[s.school] || ""} onChange={(e) => setGive((g) => ({ ...g, [s.school]: e.target.value }))} className="h-9 rounded-lg border border-outline-variant/40 px-2 text-sm bg-surface-container-lowest outline-none max-w-[16rem]">
+                              <option value="">Pick an ambassador</option>
+                              {board.map((b) => <option key={b.user_id} value={b.user_id}>{(b.full_name || b.email) + " · " + schoolLabel(b.school)}</option>)}
+                            </select>
+                            <button
+                              disabled={busy || !give[s.school]}
+                              onClick={() => {
+                                const who = board.find((b) => b.user_id === give[s.school]);
+                                if (!confirm(`Give ${s.signups} sign-ups from ${s.school} to ${who?.full_name || who?.email}?`)) return;
+                                run(() => giveSchoolSignupsAction(s.school, give[s.school]), `Added ${s.signups} to ${who?.full_name || who?.email}'s Waiting.`);
+                              }}
+                              className="h-9 px-4 rounded-lg bg-primary text-on-primary font-bold text-xs cursor-pointer disabled:opacity-40"
+                            >
+                              Give
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {passPeople.length > 0 && (
         <section className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4">
