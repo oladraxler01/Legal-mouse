@@ -28,6 +28,7 @@ import {
   Bell,
   BadgeCheck,
   Crown,
+  Activity,
 } from "lucide-react";
 import Link from "next/link";
 import { NOTE_FOLDERS } from "@/lib/noteFolders";
@@ -45,6 +46,7 @@ import ProManager from "./ProManager";
 import SessionsManager from "./SessionsManager";
 import CampusRaceManager from "./CampusRaceManager";
 import InsightsManager from "./InsightsManager";
+import ActivityManager from "./ActivityManager";
 import { createClient } from "@/lib/supabase";
 import { 
   universalUploadAction, 
@@ -67,7 +69,7 @@ interface DashboardClientProps {
 }
 
 export default function DashboardClient({ initialAnnouncements = [] }: DashboardClientProps) {
-  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "notes" | "supervisors" | "content" | "waitlist" | "push" | "ambassadors" | "pro" | "sessions" | "race" | "insights">("uploader");
+  const [activeTab, setActiveTab] = useState<"uploader" | "announcements" | "contributions" | "templates" | "notes" | "supervisors" | "content" | "waitlist" | "push" | "ambassadors" | "pro" | "sessions" | "race" | "insights" | "activity">("uploader");
 
   // -------------------------------------------------------------
   // Universal Uploader State
@@ -393,6 +395,17 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
           <BookMarked className="w-4 h-4" />
           Legal Insights
         </button>
+        <button
+          onClick={() => setActiveTab("activity")}
+          className={`flex items-center gap-2.5 px-6 py-3 rounded-2xl font-label text-sm font-bold transition-all cursor-pointer ${
+            activeTab === "activity"
+              ? "bg-primary text-on-primary shadow-lg shadow-primary/25"
+              : "bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+          }`}
+        >
+          <Activity className="w-4 h-4" />
+          Activity
+        </button>
       </div>
 
       {activeTab === "supervisors" && <SupervisorsReview />}
@@ -404,6 +417,7 @@ export default function DashboardClient({ initialAnnouncements = [] }: Dashboard
       {activeTab === "sessions" && <SessionsManager />}
       {activeTab === "race" && <CampusRaceManager />}
       {activeTab === "insights" && <InsightsManager />}
+      {activeTab === "activity" && <ActivityManager />}
 
       {activeTab === "templates" && <TemplatesManager />}
 

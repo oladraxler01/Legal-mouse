@@ -13,6 +13,8 @@ import SavedToast from "@/components/offline/SavedToast";
 import ProfileSheet from "@/components/community/ProfileSheet";
 import TourHost from "@/components/tour/TourHost";
 import RaceActivator from "@/components/race/RaceActivator";
+import AnnouncementPopup from "@/components/announce/AnnouncementPopup";
+import ActivityPing from "@/components/announce/ActivityPing";
 
 export default function AppLayout({
   children,
@@ -39,6 +41,8 @@ export default function AppLayout({
       <ProfileSheet />
       <TourHost />
       <RaceActivator />
+      <AnnouncementPopup />
+      <ActivityPing />
     </div>
   );
 }
