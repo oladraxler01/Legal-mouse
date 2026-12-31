@@ -37,10 +37,16 @@ export async function POST(req: Request) {
   // Ambassadors' schools may be spelled differently ("Alhikmah University"), so match those too.
   const { data: ambs } = await db.from("race_ambassadors").select("user_id, code, school, pre_race_waiting").eq("status", "approved");
   const list = ((ambs || []) as { user_id: string; code: string; school: string; pre_race_waiting: number | null }[]).filter((a) => a.school === school || matchSchool(a.school) === school);
+  if (!list.length) {
+    // No ambassador for their school yet: keep them under the school until one is given it.
+    await db.from("race_school_joins").upsert({ user_id: user.id, school, device_id: device, ip }, { onConflict: "user_id", ignoreDuplicates: true });
+    return Response.json({ ok: true, counted: false, held: school });
+  }
   if (list.length !== 1 || list[0].user_id === user.id) return Response.json({ ok: true, counted: false });
   const a = list[0];
   const ins = await db.from("race_referrals").insert({ user_id: user.id, ambassador_id: a.user_id, code: a.code, activated_at: now, device_id: device, ip });
   if (ins.error) return Response.json({ ok: true, counted: false });
+  await db.from("race_school_joins").delete().eq("user_id", user.id);
   // They were one of the school's pre-race sign-ups: move one from Waiting to Joined.
   if ((a.pre_race_waiting || 0) > 0) await db.from("race_ambassadors").update({ pre_race_waiting: (a.pre_race_waiting || 0) - 1 }).eq("user_id", a.user_id);
   return Response.json({ ok: true, counted: true, by: "school" });

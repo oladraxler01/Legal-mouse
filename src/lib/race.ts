@@ -165,9 +165,23 @@ const core = (s: string) => norm(s).split(" ").filter((w) => w && !SKIP.has(w)).
  * Finds which law school a typed school name means ("unilag", "University of Lagos, Akoka",
  * "Nnamdi Azikiwe University Awka" → the LAW_SCHOOLS name). Null when it isn't clear.
  */
+// Common misspellings and old names seen on the waitlist.
+const ALIASES: [RegExp, string][] = [
+  [/\bazikwe\b/g, "azikiwe"],
+  [/^(unzik|unizk|uniziks?)\b/, "unizik"],
+  [/^negate\b/, "newgate"],
+  [/\bal ?hikm?i?mah\b|\bal ?hikma\b|\balhikimah\b/g, "al hikmah"],
+  [/^princes\b/, "prince"],
+  [/^uyo$/, "university of uyo"],
+  [/^kogi state university\b/, "prince abubakar audu university"], // KSU was renamed PAAU
+  [/^(moaum|(rev(erend)? )?(father |fr )?moses orshio( adasu)? university\b.*|benue state university\b.*)$/, "bsu"],
+];
+
 export function matchSchool(typed: string | null | undefined): string | null {
   if (!typed) return null;
-  const t = norm(typed);
+  let t = norm(typed);
+  for (const [re, to] of ALIASES) t = t.replace(re, to);
+  typed = t;
   if (!t) return null;
   const words = new Set(t.split(" "));
   const ct = ` ${core(typed)} `;

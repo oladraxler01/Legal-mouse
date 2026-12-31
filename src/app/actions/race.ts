@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { ADMIN_COOKIE, verifyAdminToken } from "@/lib/adminSession";
 import { getAdminSupabase } from "@/lib/supabaseAdmin";
-import { RACE_ENDS_LABEL, RACE_PRIZES, SITE_URL, baseCode, naira, refLink } from "@/lib/race";
+import { RACE_ENDS_LABEL, RACE_PRIZES, SITE_URL, baseCode, naira, refLink, matchSchool } from "@/lib/race";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { raceAmbassadorEmail } from "@/lib/emailTemplates";
 
@@ -23,7 +23,7 @@ export type RaceAmbassador = {
   level: string | null; whatsapp: string | null; status: "pending" | "approved" | "declined" | "paused"; source: string;
   applied_at: string; approved_at: string | null; joined: number; waiting: number; today: number; top_device_count: number; pre_race: number;
 };
-export type SchoolSignups = { school: string; signups: number; given_to: string | null; given_at: string | null };
+export type SchoolSignups = { school: string; signups: number; given_to: string | null; given_at: string | null; waiting: number; joined: number };
 export type FormApplication = { id: string; full_name: string; email: string; school: string; level: string | null; whatsapp: string; created_at: string; has_account: boolean };
 export type PassPerson = { user_id: string; full_name: string; email: string; school: string; pass: "Approved" | "Pass ended" | "On pass" };
 export type RaceReferral = {
@@ -339,19 +339,67 @@ export async function listSchoolSignupsAction(): Promise<{ rows: SchoolSignups[]
     const db = await guard();
     const { data, error } = await db.from("race_school_signups").select("school, signups, given_to, given_at").order("signups", { ascending: false }).order("school");
     if (error) return { rows: [], missingSql: /does not exist|schema cache|not find/i.test(error.message) };
-    return { rows: (data || []) as SchoolSignups[] };
+    const rows = ((data || []) as Omit<SchoolSignups, "waiting" | "joined">[]).map((r) => ({ ...r, waiting: 0, joined: 0 }));
+    if (!rows.length) return { rows };
+    const key = new Map(rows.map((r) => [r.school, matchSchool(r.school) || r.school]));
+
+    // Joined: opened the installed app, held under the school (needs 20270109_race_school_joins.sql).
+    const { data: joins, error: jErr } = await db.from("race_school_joins").select("school").limit(100000);
+    const joinCount = new Map<string, number>();
+    ((joins || []) as { school: string }[]).forEach((j) => joinCount.set(j.school, (joinCount.get(j.school) || 0) + 1));
+
+    // Waiting: on the waitlist for that school, no account yet.
+    const emails = new Set<string>();
+    for (let page = 1; page <= 20; page++) {
+      const { data: u, error: uErr } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+      if (uErr) break;
+      u.users.forEach((x) => x.email && emails.add(x.email.toLowerCase()));
+      if (u.users.length < 1000) break;
+    }
+    const { data: wl } = await db.from("waitlist").select("email, institution").limit(10000);
+    const waitCount = new Map<string, number>();
+    ((wl || []) as { email: string; institution: string | null }[]).forEach((w) => {
+      if (emails.has((w.email || "").toLowerCase())) return;
+      const k = matchSchool(w.institution);
+      if (k) waitCount.set(k, (waitCount.get(k) || 0) + 1);
+    });
+
+    rows.forEach((r) => {
+      const k = key.get(r.school) || r.school;
+      r.joined = r.given_to ? 0 : joinCount.get(k) || 0;
+      r.waiting = r.given_to ? 0 : waitCount.get(k) || 0;
+    });
+    return { rows, missingSql: !!jErr && /race_school_joins/.test(jErr.message) };
   } catch {
     return { rows: [] };
   }
 }
 
 /** Gives a school's pre-race sign-ups to an ambassador (they go into Waiting). */
-export async function giveSchoolSignupsAction(school: string, ambassadorId: string): Promise<{ error?: string; added?: number }> {
+export async function giveSchoolSignupsAction(school: string, ambassadorId: string): Promise<{ error?: string; added?: number; joined?: number }> {
   try {
     const db = await guard();
     const { data, error } = await db.rpc("race_give_school", { p_school: school, p_ambassador: ambassadorId });
     if (error) return { error: friendly(error.message) };
-    return { added: Number(data) };
+    // Students from that school who already joined now count as Joined for the ambassador.
+    let moved = 0;
+    const k = matchSchool(school) || school;
+    const { data: joins } = await db.from("race_school_joins").select("user_id, joined_at, device_id, ip").eq("school", k);
+    const { data: amb } = await db.from("race_ambassadors").select("code, pre_race_waiting").eq("user_id", ambassadorId).maybeSingle();
+    const a = amb as { code: string; pre_race_waiting: number | null } | null;
+    for (const j of (joins || []) as { user_id: string; joined_at: string; device_id: string | null; ip: string | null }[]) {
+      if (!a || j.user_id === ambassadorId) continue;
+      const ins = await db.from("race_referrals").insert({ user_id: j.user_id, ambassador_id: ambassadorId, code: a.code, created_at: j.joined_at, activated_at: j.joined_at, device_id: j.device_id, ip: j.ip });
+      if (!ins.error) moved++;
+      await db.from("race_school_joins").delete().eq("user_id", j.user_id);
+    }
+    // Those joiners were part of the school's pre-race sign-ups, so they leave Waiting.
+    if (a && moved) {
+      const { data: now } = await db.from("race_ambassadors").select("pre_race_waiting").eq("user_id", ambassadorId).maybeSingle();
+      const w = (now as { pre_race_waiting: number | null } | null)?.pre_race_waiting || 0;
+      await db.from("race_ambassadors").update({ pre_race_waiting: Math.max(0, w - moved) }).eq("user_id", ambassadorId);
+    }
+    return { added: Number(data), joined: moved };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Something went wrong." };
   }

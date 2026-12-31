@@ -304,11 +304,11 @@ export default function CampusRaceManager() {
         <section className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4">
           <h3 className="font-headline font-extrabold">Schools whose ambassador isn&apos;t on the race yet</h3>
           <p className="text-xs text-on-surface-variant mt-1 mb-3">
-            Sign-ups from before the race, highest first ({schools.filter((s) => !s.given_to).reduce((n, s) => n + s.signups, 0)} left to give). When their ambassador is on the race, pick them and press Give. The number goes into their Waiting.
+            Before race: sign-ups from before the race. Waiting: on the waitlist, no account yet. Joined: opened the app on their phone. When the school&apos;s ambassador is on the race, pick them and press Give: Before race goes into their Waiting, and everyone who joined counts as Joined for them.
           </p>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="text-left text-[10.5px] uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/20"><th className="py-2 pr-2">#</th><th className="py-2 pr-2">School</th><th className="py-2 pr-2">Sign-ups</th><th className="py-2">Give to ambassador</th></tr></thead>
+              <thead><tr className="text-left text-[10.5px] uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/20"><th className="py-2 pr-2">#</th><th className="py-2 pr-2">School</th><th className="py-2 pr-2">Before race</th><th className="py-2 pr-2">Waiting</th><th className="py-2 pr-2">Joined</th><th className="py-2">Give to ambassador</th></tr></thead>
               <tbody>
                 {schools.map((s, i) => {
                   const owner = s.given_to ? board.find((b) => b.user_id === s.given_to) : null;
@@ -317,6 +317,8 @@ export default function CampusRaceManager() {
                       <td className="py-2.5 pr-2 font-bold">{i + 1}</td>
                       <td className="py-2.5 pr-2">{s.school}</td>
                       <td className="py-2.5 pr-2 font-headline font-extrabold text-primary">{s.signups}</td>
+                      <td className="py-2.5 pr-2 font-bold">{s.given_to ? "-" : s.waiting}</td>
+                      <td className="py-2.5 pr-2 font-bold text-green-700">{s.given_to ? "-" : s.joined}</td>
                       <td className="py-2.5">
                         {s.given_to ? (
                           <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg bg-green-50 text-green-700"><CircleCheck className="w-3.5 h-3.5" /> Given to {owner ? owner.full_name || owner.email : "an ambassador"}</span>
@@ -330,8 +332,9 @@ export default function CampusRaceManager() {
                               disabled={busy || !give[s.school]}
                               onClick={() => {
                                 const who = board.find((b) => b.user_id === give[s.school]);
-                                if (!confirm(`Give ${s.signups} sign-ups from ${s.school} to ${who?.full_name || who?.email}?`)) return;
-                                run(() => giveSchoolSignupsAction(s.school, give[s.school]), `Added ${s.signups} to ${who?.full_name || who?.email}'s Waiting.`);
+                                const name = who?.full_name || who?.email;
+                                if (!confirm(`Give ${s.school} to ${name}? ${s.signups} go into their Waiting${s.joined ? ` and ${s.joined} count as Joined` : ""}.`)) return;
+                                run(() => giveSchoolSignupsAction(s.school, give[s.school]), `${s.school} given to ${name}.`);
                               }}
                               className="h-9 px-4 rounded-lg bg-primary text-on-primary font-bold text-xs cursor-pointer disabled:opacity-40"
                             >
