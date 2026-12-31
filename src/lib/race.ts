@@ -156,3 +156,33 @@ export function baseCode(fullName: string, school: string) {
   const short = (known?.short || schoolLabel(school)).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 7) || "LM";
   return `${first.length < 2 ? first + "X" : first}-${short.length < 2 ? short + "X" : short}`;
 }
+
+const norm = (s: string) => s.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+const SKIP = new Set(["university", "of", "the", "state", "federal", "faculty", "law", "college", "and", "nigeria"]);
+const core = (s: string) => norm(s).split(" ").filter((w) => w && !SKIP.has(w)).join(" ");
+
+/**
+ * Finds which law school a typed school name means ("unilag", "University of Lagos, Akoka",
+ * "Nnamdi Azikiwe University Awka" → the LAW_SCHOOLS name). Null when it isn't clear.
+ */
+export function matchSchool(typed: string | null | undefined): string | null {
+  if (!typed) return null;
+  const t = norm(typed);
+  if (!t) return null;
+  const words = new Set(t.split(" "));
+  const ct = ` ${core(typed)} `;
+  const pick = (f: (s: LawSchool) => boolean) => {
+    const hits = LAW_SCHOOLS.filter(f);
+    return hits.length === 1 ? hits[0].name : hits.length > 1 ? "" : null;
+  };
+  // Strongest first: the full name, then the short form (UNILAG), then the distinctive words.
+  for (const f of [
+    (s: LawSchool) => t === norm(s.name) || t === norm(schoolOption(s)) || t.startsWith(norm(s.name) + " "),
+    (s: LawSchool) => [s.label, s.short].some((k) => k.length >= 3 && words.has(norm(k))),
+    (s: LawSchool) => { const c = core(s.name); return c.length >= 4 && ct.startsWith(` ${c} `); },
+  ]) {
+    const r = pick(f);
+    if (r !== null) return r || null;
+  }
+  return null;
+}

@@ -1,20 +1,46 @@
 import { getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
 import { getAdminSupabase } from "@/lib/supabaseAdmin";
+import { matchSchool } from "@/lib/race";
 
-/** Marks a referred student as "joined" the first time they open the app, with their device for fraud checks. */
+/**
+ * Called the first time a student opens the installed app while signed in: they count as "joined"
+ * for their ambassador. The ambassador is the one whose link or code they used, or, if they used
+ * none, the ambassador of the school they gave on the waitlist (matched by their email).
+ */
 export async function POST(req: Request) {
   const user = await getSessionUser();
   if (!user) return unauthorizedResponse();
   const b = await req.json().catch(() => ({}));
   const device = typeof b.device === "string" ? b.device.replace(/[^a-zA-Z0-9-]/g, "").slice(0, 64) : null;
   const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim().slice(0, 64) || null;
-  const { data, error } = await getAdminSupabase()
+  const db = getAdminSupabase();
+  const now = new Date().toISOString();
+
+  // 1. They used an ambassador's link or code.
+  const { data, error } = await db
     .from("race_referrals")
-    .update({ activated_at: new Date().toISOString(), device_id: device, ip })
+    .update({ activated_at: now, device_id: device, ip })
     .eq("user_id", user.id)
     .is("activated_at", null)
     .select("user_id");
-  // No referral (or the race tables aren't set up yet): nothing to do.
   if (error) return Response.json({ ok: false });
-  return Response.json({ ok: true, counted: (data?.length ?? 0) > 0 });
+  if (data?.length) return Response.json({ ok: true, counted: true });
+  const { data: existing } = await db.from("race_referrals").select("user_id").eq("user_id", user.id).maybeSingle();
+  if (existing) return Response.json({ ok: true, counted: false }); // already counted before
+
+  // 2. No code: match their email to the waitlist, then their school to that school's ambassador.
+  const email = (user.email || "").toLowerCase();
+  if (!email) return Response.json({ ok: true, counted: false });
+  const { data: w } = await db.from("waitlist").select("institution, ref_code").ilike("email", email).limit(1).maybeSingle();
+  const school = matchSchool((w as { institution?: string | null } | null)?.institution);
+  if (!school) return Response.json({ ok: true, counted: false });
+  const { data: ambs } = await db.from("race_ambassadors").select("user_id, code, pre_race_waiting").eq("school", school).eq("status", "approved");
+  const list = (ambs || []) as { user_id: string; code: string; pre_race_waiting: number | null }[];
+  if (list.length !== 1 || list[0].user_id === user.id) return Response.json({ ok: true, counted: false });
+  const a = list[0];
+  const ins = await db.from("race_referrals").insert({ user_id: user.id, ambassador_id: a.user_id, code: a.code, activated_at: now, device_id: device, ip });
+  if (ins.error) return Response.json({ ok: true, counted: false });
+  // They were one of the school's pre-race sign-ups: move one from Waiting to Joined.
+  if ((a.pre_race_waiting || 0) > 0) await db.from("race_ambassadors").update({ pre_race_waiting: (a.pre_race_waiting || 0) - 1 }).eq("user_id", a.user_id);
+  return Response.json({ ok: true, counted: true, by: "school" });
 }

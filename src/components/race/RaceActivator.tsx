@@ -3,9 +3,12 @@
 import { useEffect } from "react";
 import { createClient } from "@/lib/supabase";
 
-/** Once per student and device: tells the server they've opened the app, so their ambassador gets the credit. */
+/** Once per student and device: when they open the installed app (on their phone), their ambassador gets the credit. */
 export default function RaceActivator() {
   useEffect(() => {
+    // Only the installed app counts, not a browser tab.
+    const installed = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (!installed) return;
     createClient()
       .auth.getSession()
       .then(({ data }) => {
