@@ -64,7 +64,8 @@ export default function TourHost() {
     const wait = setTimeout(() => {
       setHelpFor(t && t.help ? t : null);
       if (!t || tour || welcome) return;
-      if (courses?.enabled && courses.needsPick) return;
+      // Wait until we know whether they still have to pick courses, and never start on the course pages.
+      if (!courses || (courses.enabled && courses.needsPick) || pathname.startsWith("/courses")) return;
       if (t.id === "home") {
         if (!tourSeen("home")) {
           setVoice(voicePref() ?? true);
@@ -76,7 +77,13 @@ export default function TourHost() {
     }, 1200);
     return () => clearTimeout(wait);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, courses?.needsPick]);
+  }, [pathname, courses]);
+
+  // If the course picker opens while the welcome card is up, hide the card; it comes back on the dashboard.
+  useEffect(() => {
+    if (welcome !== "start") return;
+    if (pathname !== "/dashboard" || (courses?.enabled && courses.needsPick)) setWelcome(null); // eslint-disable-line react-hooks/set-state-in-effect -- follows navigation
+  }, [pathname, courses, welcome]);
 
   useEffect(() => {
     const on = (e: Event) => {
