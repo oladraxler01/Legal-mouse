@@ -16,7 +16,7 @@ import {
   ChevronUp,
   Clock,
   Hand,
-  ArrowRight, Loader2, AudioLines } from "lucide-react";
+  ArrowRight, Loader2, AudioLines, X } from "lucide-react";
 import VoicePicker from "@/components/voice/VoicePicker";
 import { createClient } from "@/lib/supabase";
 import ProcedureBriefing from "./ProcedureBriefing";
@@ -98,6 +98,16 @@ const DEFAULT_WARNINGS: WarningCard[] = [
    Moot Court Simulator Page (Suspense Wrapped Wrapper)
    ═══════════════════════════════════════════════════ */
 
+const LATIN_MAXIMS = [
+  "Res ipsa loquitur", "Actus reus", "Mens rea", "Audi alteram partem", "Nemo judex in causa sua", "Ubi jus ibi remedium",
+  "Stare decisis", "Ratio decidendi", "Obiter dictum", "Volenti non fit injuria", "Pacta sunt servanda", "Ex turpi causa",
+  "Nemo dat quod non habet", "Caveat emptor", "Ignorantia juris non excusat", "Actus non facit reum", "Nulla poena sine lege",
+  "Ultra vires", "Prima facie", "Bona fide", "Mala fide", "Locus standi", "Functus officio", "Sub judice", "Habeas corpus",
+  "Certiorari", "Mandamus", "Res judicata", "Ex parte", "Inter alia", "Quantum meruit", "Novus actus interveniens",
+  "Damnum sine injuria", "Injuria sine damno", "Consensus ad idem", "Nemo debet bis vexari", "Autrefois acquit", "Autrefois convict",
+  "De novo", "Ab initio", "Ejusdem generis", "Expressio unius", "Generalia specialibus non derogant", "Lex posterior",
+];
+
 export default function CoachPage() {
   return (
     <Suspense
@@ -176,9 +186,39 @@ function CoachPageContent() {
     isListeningRef.current = isListening;
   }, [isListening]);
 
-  const [legalAccuracy, setLegalAccuracy] = useState(90);
-  const [demeanor, setDemeanor] = useState(85);
-  const [maximCount, setMaximCount] = useState(0);
+  // Scores stay empty until the AI has marked the first argument.
+  const [legalAccuracy, setLegalAccuracy] = useState<number | null>(null);
+  const [demeanor, setDemeanor] = useState<number | null>(null);
+  const [maximsUsed, setMaximsUsed] = useState<string[]>([]);
+  const maximCount = maximsUsed.length;
+
+  /* ── Leaving the hearing: X button, and the phone's swipe/back gesture, both ask first ── */
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const leavingRef = useRef(false);
+  useEffect(() => {
+    if (!isCaseInitialized) return;
+    // An extra history step, so a swipe back lands here and we can ask instead of losing the hearing.
+    window.history.pushState({ lmHearing: true }, "");
+    const onPop = () => {
+      if (leavingRef.current) return;
+      window.history.pushState({ lmHearing: true }, "");
+      setLeaveOpen(true);
+    };
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (leavingRef.current) return;
+      e.preventDefault();
+    };
+    window.addEventListener("popstate", onPop);
+    window.addEventListener("beforeunload", onUnload);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("beforeunload", onUnload);
+    };
+  }, [isCaseInitialized]);
+  const leaveHearing = () => {
+    leavingRef.current = true;
+    window.location.href = "/coach";
+  };
   /* ── Hearing timer: counts up from when the courtroom opens ── */
   const HEARING_LIMIT_SECONDS = 10 * 60;
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -661,11 +701,8 @@ Extra Context: ${activeSimulationContext}
             setDemeanor(data.demeanorScore);
           }
           const lower = textToEvaluate.toLowerCase();
-          let count = 0;
-          if (lower.includes("res ipsa")) count++;
-          if (lower.includes("necessity") || lower.includes("necessitas")) count++;
-          if (lower.includes("homicide") || lower.includes("actus reus")) count++;
-          setMaximCount(count);
+          const found = LATIN_MAXIMS.filter((m) => lower.includes(m.toLowerCase()));
+          if (found.length) setMaximsUsed((prev) => [...new Set([...prev, ...found])]);
         }
       } catch (e) {
         console.error(e);
@@ -726,8 +763,8 @@ Extra Context: ${activeSimulationContext}
       chargeSheetContext: activeChargeText,
       witnessStatementContext: activeWitnessText,
       warningsCount: warnings.length,
-      accuracy: legalAccuracy,
-      demeanor: demeanor,
+      accuracy: legalAccuracy ?? undefined,
+      demeanor: demeanor ?? undefined,
       caseNature,
       intakeMethod
     };
@@ -943,11 +980,30 @@ Extra Context: ${activeSimulationContext}
 
   return (
     <div className="min-h-screen bg-surface text-on-surface font-sans flex flex-col">
+      {leaveOpen && (
+        <div className="fixed inset-0 z-[300] bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={() => setLeaveOpen(false)}>
+          <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <p className="text-lg font-extrabold text-on-surface">Leave this hearing?</p>
+            <p className="mt-2 text-sm text-on-surface-variant">Your arguments and scores so far will be lost. To get your judgment instead, tap Submit.</p>
+            <div className="mt-6 flex flex-col gap-2">
+              <button onClick={() => setLeaveOpen(false)} className="w-full rounded-xl bg-primary py-3 font-bold text-white">Keep arguing</button>
+              <button onClick={leaveHearing} className="w-full rounded-xl border border-outline-variant py-3 font-bold text-red-600">Leave hearing</button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* ═══════════════════════════════════════════════
           TOP APPLICATION INFO HEADER BAR
           ═══════════════════════════════════════════════ */}
       <header className="w-full bg-surface-container-low border-b border-outline-variant/10 px-4 md:px-8 py-3 flex flex-wrap items-center justify-between gap-3 z-30">
         <div className="flex items-center gap-3">
+          <button
+            onClick={() => setLeaveOpen(true)}
+            aria-label="Leave the hearing"
+            className="-ml-1 w-9 h-9 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface"
+          >
+            <X className="w-5 h-5" />
+          </button>
           <span className="font-extrabold text-lg tracking-tight text-on-surface">
             THE EDITORIAL{" "}
             <span className="text-primary">JURIS</span>
@@ -1333,9 +1389,8 @@ Extra Context: ${activeSimulationContext}
                 </p>
                 <div className="flex items-end gap-2">
                   <span className="text-2xl font-extrabold text-on-surface font-mono">
-                    {legalAccuracy}%
+                    {legalAccuracy === null ? "—" : `${legalAccuracy}%`}
                   </span>
-                  <span className="text-green-500 text-sm mb-1">▲</span>
                 </div>
               </div>
               <div className="bg-surface-container/50 p-4 rounded-lg border border-outline-variant/10">
@@ -1344,13 +1399,16 @@ Extra Context: ${activeSimulationContext}
                 </p>
                 <div className="flex items-end gap-2">
                   <span className="text-2xl font-extrabold text-on-surface font-mono">
-                    {demeanor}
+                    {demeanor === null ? "—" : demeanor}
                   </span>
-                  <span className="text-[10px] text-on-surface-variant mb-1">/ 100</span>
+                  {demeanor !== null && <span className="text-[10px] text-on-surface-variant mb-1">/ 100</span>}
                 </div>
               </div>
             </div>
 
+            {legalAccuracy === null && (
+              <p className="-mt-2 mb-4 text-xs text-on-surface-variant">Your scores appear after your first argument.</p>
+            )}
             {/* Maxim Metric Module */}
             <div className="p-4 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-between mt-auto">
               <div>
@@ -1358,7 +1416,7 @@ Extra Context: ${activeSimulationContext}
                   Latin Maxims Used
                 </p>
                 <p className="italic text-on-surface-variant text-xs mt-0.5">
-                  &ldquo;Res ipsa loquitur&rdquo;
+                  {maximsUsed.length ? maximsUsed.map((m) => `“${m}”`).join(", ") : "None yet"}
                 </p>
               </div>
               <div className="text-3xl font-black text-primary opacity-50 font-mono">
@@ -1446,8 +1504,7 @@ Extra Context: ${activeSimulationContext}
               </p>
               <div className="p-4 bg-amber-500/5 border border-amber-500/20 rounded-lg">
                 <p className="text-xs text-on-surface font-medium">
-                  Use the &ldquo;Doctrine of Necessity&rdquo; to bypass the
-                  procedural hurdle mentioned by the judge.
+                  Back each point with a section of the law or a decided case. It raises your Legal Accuracy score.
                 </p>
               </div>
             </div>
