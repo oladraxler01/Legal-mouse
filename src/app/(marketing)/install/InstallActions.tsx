@@ -30,7 +30,7 @@ export default function InstallActions() {
     );
   }
 
-  const showHelp = mode === "unsupported" && (help || inApp);
+  const showHelp = help || inApp || (android && mode === "unsupported");
 
   return (
     <>
@@ -41,10 +41,15 @@ export default function InstallActions() {
         Install Legal Mouse
       </button>
 
+      {android && !showHelp && (
+        <button onClick={() => setHelp(true)} className="mt-3 text-xs font-semibold text-primary underline">
+          Install not working?
+        </button>
+      )}
       {showHelp && (
         <div className="mt-4 rounded-2xl border border-outline-variant/40 bg-surface-container-low p-4 text-left">
           <p className="text-sm font-bold text-on-surface">
-            {inApp ? "Open this page in Chrome to install" : "No install window? Do it from the menu"}
+            {inApp ? "Open this page in Chrome to install" : "Install not working? Do it from the menu"}
           </p>
           {inApp && (
             <p className="mt-1 text-xs text-on-surface-variant">
@@ -52,7 +57,7 @@ export default function InstallActions() {
             </p>
           )}
           <ol className="mt-3 space-y-2 text-sm text-on-surface">
-            {android && (inApp || help) && (
+            {android && (
               <li className="flex gap-2"><b className="text-primary">1.</b><span>Tap <b>Open in Chrome</b> below.</span></li>
             )}
             <li className="flex gap-2">
@@ -64,6 +69,13 @@ export default function InstallActions() {
               <span>Tap <b>Add to Home screen</b> or <b>Install app</b>, then <b>Install</b>.</span>
             </li>
           </ol>
+          {android && (
+            <p className="mt-3 rounded-xl bg-surface-container p-3 text-xs text-on-surface-variant">
+              <b className="text-on-surface">Tapped Install but no icon appeared?</b> On Tecno, Infinix, itel, Xiaomi and some other
+              phones, open <b>Settings → Apps → Chrome → Permissions</b> and allow <b>Home screen shortcuts</b>{" "}(or
+              &quot;Create desktop shortcuts&quot;). Then try again.
+            </p>
+          )}
           {android && chromeLink && (
             <a href={chromeLink} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-primary py-3 text-sm font-bold text-primary">
               <ExternalLink className="h-4 w-4" /> Open in Chrome
