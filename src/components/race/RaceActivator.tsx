@@ -14,7 +14,7 @@ export default function RaceActivator() {
       .then(({ data }) => {
         const uid = data.session?.user.id;
         if (!uid) return;
-        const done = `lm-race-on-${uid}`;
+        const done = `lm-race-on2-${uid}`; // v2: phones that opened the app before the school matching check again
         if (localStorage.getItem(done)) return;
         let device = localStorage.getItem("lm-device");
         if (!device) {

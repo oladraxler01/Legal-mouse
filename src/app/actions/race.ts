@@ -192,6 +192,8 @@ async function approve(db: DB, userId: string, school: string | null, source: "a
   } catch (e) {
     console.error("Campus Race: couldn't restore app access for", userId, (e as Error).message);
   }
+  // Students from their school who joined while it had no ambassador now count for them.
+  await moveSchoolJoins(db, sch, userId, code);
   // Welcome email, only the first time they become an ambassador (not when a paused code is resumed).
   if (cur?.status !== "approved" && cur?.status !== "paused") await sendWelcome(db, userId, sch, code, extra.setupLink);
   return code;
@@ -373,6 +375,20 @@ export async function listSchoolSignupsAction(): Promise<{ rows: SchoolSignups[]
   } catch {
     return { rows: [] };
   }
+}
+
+/** Moves students held under a school (joined while it had no ambassador) to that school's ambassador. */
+async function moveSchoolJoins(db: DB, school: string, ambassadorId: string, code: string) {
+  const k = matchSchool(school) || school;
+  const { data: joins } = await db.from("race_school_joins").select("user_id, joined_at, device_id, ip").eq("school", k);
+  let moved = 0;
+  for (const j of (joins || []) as { user_id: string; joined_at: string; device_id: string | null; ip: string | null }[]) {
+    if (j.user_id === ambassadorId) continue;
+    const ins = await db.from("race_referrals").insert({ user_id: j.user_id, ambassador_id: ambassadorId, code, created_at: j.joined_at, activated_at: j.joined_at, device_id: j.device_id, ip: j.ip });
+    if (!ins.error) moved++;
+    await db.from("race_school_joins").delete().eq("user_id", j.user_id);
+  }
+  return moved;
 }
 
 /** Gives a school's pre-race sign-ups to an ambassador (they go into Waiting). */
