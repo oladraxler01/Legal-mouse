@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, BadgeCheck, BookOpen, Check, CreditCard, FileText, Gavel, Loader2, MessageSquare, Phone, Users } from "lucide-react";
 import ProBadge from "@/components/pro/ProBadge";
 import { formatDate, formatNgn, useProStatus } from "@/lib/proClient";
+import PayUnavailable from "@/components/pay/PayUnavailable";
 
 type PlanId = "monthly" | "yearly";
 
@@ -113,6 +114,9 @@ export default function ProPage() {
       </div>
 
       {error && <p className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {s && !s.online ? (
+        <PayUnavailable className="mt-5" />
+      ) : (
       <button
         onClick={pay}
         disabled={busy || !s}
@@ -121,8 +125,8 @@ export default function ProPage() {
         {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <CreditCard className="w-5 h-5" />}
         {s?.pro ? `Add ${plan === "yearly" ? "a year" : "a month"} · ${formatNgn(price)}` : `Pay ${formatNgn(price)} with Paystack`}
       </button>
+      )}
       <p className="mt-2.5 text-center text-xs text-on-surface-variant">Card, bank transfer or USSD · no automatic charges</p>
-      {s && !s.online && <p className="mt-3 text-center text-xs text-amber-700 dark:text-amber-400">Online payment isn&apos;t switched on yet.</p>}
       <p className="mt-6 text-center text-xs text-on-surface-variant">
         Final-year project? <Link href="/supervisor" className="font-bold text-primary">Project Supervisor</Link> is a separate plan.
       </p>

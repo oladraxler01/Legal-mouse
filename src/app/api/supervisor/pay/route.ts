@@ -1,3 +1,4 @@
+import { PAY_UNAVAILABLE } from "@/lib/payNotice";
 import { getServerSupabase, getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
 import { paystack, paystackEnabled, svPlans, type SvPlanKind } from "@/lib/svBilling";
 
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
   if (!user) return unauthorizedResponse();
   const { kind } = (await req.json().catch(() => ({}))) as { kind?: SvPlanKind };
   if (kind !== "student" && kind !== "supervisor") return Response.json({ error: "Choose a plan." }, { status: 400 });
-  if (!paystackEnabled()) return Response.json({ error: "Online payment isn't switched on yet. Contact the Legal Mouse team to activate your access." }, { status: 503 });
+  if (!paystackEnabled()) return Response.json({ error: PAY_UNAVAILABLE }, { status: 503 });
   if (!user.email) return Response.json({ error: "Your account needs an email address to pay." }, { status: 400 });
 
   if (kind === "supervisor") {

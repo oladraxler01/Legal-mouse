@@ -1,4 +1,5 @@
 "use client";
+import PayUnavailable from "@/components/pay/PayUnavailable";
 
 import { useState } from "react";
 import { Check, CreditCard, Loader2, Lock } from "lucide-react";
@@ -51,7 +52,7 @@ export default function Paywall({ kind, access, intro }: { kind: SvPlanKind; acc
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />} {lapsed ? "Renew" : "Pay"} with Paystack
         </button>
       ) : (
-        <p className="text-sm rounded-xl bg-amber-500/10 text-amber-700 p-3">Online payment is opening soon. To activate your access now, contact the Legal Mouse team.</p>
+        <PayUnavailable />
       )}
       {err && <p className="text-sm text-red-600 mt-3">{err}</p>}
       <p className="text-xs text-on-surface-variant mt-3">Card, bank transfer and USSD through Paystack. Your access starts as soon as the payment is confirmed.</p>

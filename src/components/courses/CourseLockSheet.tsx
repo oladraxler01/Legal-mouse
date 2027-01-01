@@ -6,6 +6,7 @@ import { BookOpen, CircleCheck, Clock, Crown, GraduationCap, Loader2, PlaySquare
 import { courseBySlug } from "@/lib/courses";
 import { payForCourse, useMyCourses, type LockedDetail } from "@/lib/coursesClient";
 import { formatNgn, useProStatus } from "@/lib/proClient";
+import PayUnavailable from "@/components/pay/PayUnavailable";
 
 /** The "Add a course (₦500)" and "Topic 6 onward is on Pro" sheets. Opened from anywhere with showLocked(). */
 export default function CourseLockSheet() {
@@ -77,9 +78,13 @@ export default function CourseLockSheet() {
               <p className="flex items-center gap-2.5"><Clock className="w-4 h-4 text-primary shrink-0" /> Until your school&apos;s new session</p>
             </div>
             {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
-            <button onClick={pay} disabled={busy} className="w-full flex items-center justify-center gap-2 h-12 rounded-2xl bg-primary text-on-primary font-bold disabled:opacity-60 cursor-pointer">
-              {busy && <Loader2 className="w-5 h-5 animate-spin" />} Pay {formatNgn(price)}
-            </button>
+            {courses && !courses.online ? (
+              <PayUnavailable />
+            ) : (
+              <button onClick={pay} disabled={busy} className="w-full flex items-center justify-center gap-2 h-12 rounded-2xl bg-primary text-on-primary font-bold disabled:opacity-60 cursor-pointer">
+                {busy && <Loader2 className="w-5 h-5 animate-spin" />} Pay {formatNgn(price)}
+              </button>
+            )}
             <button onClick={close} className="mt-3 text-sm font-semibold text-on-surface-variant cursor-pointer">Not now</button>
           </>
         )}
