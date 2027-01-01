@@ -112,7 +112,7 @@ export default function FeaturesPage() {
         <div className="final-card rv">
           <div style={{ flex: 1 }}>
             <h2 className="h2" style={{ fontSize: "clamp(28px,3.4vw,38px)", marginTop: 0 }}>All seven tools. One app. ₦0 to start.</h2>
-            <p style={{ opacity: 0.8, marginTop: 10 }}>Waitlist members get in first.</p>
+            <p style={{ opacity: 0.8, marginTop: 10 }}>Free to start. Create your account in a minute.</p>
             <Link href={SIGNUP_HREF} className="btn w" style={{ marginTop: 20 }}>{CTA} <ArrowRight /></Link>
           </div>
           <Countdown label={false} />

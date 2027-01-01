@@ -22,7 +22,6 @@ export const PUBLIC_PAGES: { path: string; priority: number }[] = [
   { path: "/", priority: 1 },
   { path: "/features", priority: 0.9 },
   { path: "/pricing", priority: 0.9 },
-  { path: "/waitlist", priority: 0.8 },
   { path: "/about", priority: 0.7 },
   { path: "/ambassadors", priority: 0.7 },
   { path: "/install", priority: 0.5 },

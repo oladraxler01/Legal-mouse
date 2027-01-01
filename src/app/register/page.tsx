@@ -60,7 +60,7 @@ export default function RegisterPage() {
 
     if (signUpError) {
       const blocked = /invite-only|hook/i.test(signUpError.message);
-      setError(blocked ? "Legal Mouse is invite-only for now. Join the waitlist and we'll email you when your access is ready." : signUpError.message);
+      setError(blocked ? "Sign-up didn't go through. Please try again in a minute." : signUpError.message);
       setIsLoading(false);
     } else if (data.user && data.user.identities && data.user.identities.length === 0) {
       // Supabase returns no identities when the email is already registered.

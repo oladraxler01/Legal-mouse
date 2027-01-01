@@ -25,7 +25,7 @@ export default function AmbassadorEndedPage() {
         <p className="text-on-surface-variant mt-3 leading-relaxed">
           Thank you for testing Legal Mouse{name ? `, ${name}` : ""}! Your feedback helps us get it ready for everyone.
         </p>
-        <Link href="/waitlist" className="mt-7 w-full block bg-gradient-to-br from-primary to-primary-container text-on-primary font-bold py-3.5 rounded-xl">Join the waitlist</Link>
+        <Link href="/register" className="mt-7 w-full block bg-gradient-to-br from-primary to-primary-container text-on-primary font-bold py-3.5 rounded-xl">Create your account</Link>
         <Link href="/login" className="mt-3 text-sm font-semibold text-on-surface-variant">Were you approved? Log in</Link>
       </div>
     </div>

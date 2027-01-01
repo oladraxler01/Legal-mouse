@@ -81,9 +81,9 @@ export default function AmbassadorPassPage() {
               {info.state === "full"
                 ? "Everyone this link was made for has already signed up."
                 : "Ambassador test links only work for a short time."}{" "}
-              Join the waitlist and we&apos;ll email you when Legal Mouse opens.
+              Create your free Legal Mouse account to get started.
             </p>
-            <Link href="/waitlist" className="mt-6 block text-center bg-gradient-to-br from-primary to-primary-container text-on-primary font-bold py-3.5 rounded-xl">Join the waitlist</Link>
+            <Link href="/register" className="mt-6 block text-center bg-gradient-to-br from-primary to-primary-container text-on-primary font-bold py-3.5 rounded-xl">Create your account</Link>
             <Link href="/login" className="mt-3 block text-center text-sm font-semibold text-on-surface-variant">Already approved? Log in</Link>
           </div>
         )}
@@ -112,7 +112,7 @@ export default function AmbassadorPassPage() {
               <button disabled={busy} className="w-full flex items-center justify-center gap-2 bg-gradient-to-br from-primary to-primary-container text-on-primary font-bold py-3.5 rounded-xl cursor-pointer disabled:opacity-60">
                 {busy && <Loader2 className="w-4 h-4 animate-spin" />} Start testing
               </button>
-              <p className="text-center text-xs text-on-surface-variant">No waitlist or email check needed.</p>
+              <p className="text-center text-xs text-on-surface-variant">No email check needed.</p>
             </form>
           </>
         )}

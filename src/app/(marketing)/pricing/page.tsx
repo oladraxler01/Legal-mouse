@@ -133,7 +133,7 @@ export default function PricingPage() {
         <div className="final-card rv">
           <div style={{ flex: 1 }}>
             <h2 className="h2" style={{ fontSize: "clamp(28px,3.4vw,38px)", marginTop: 0 }}>Start free on 1 January.</h2>
-            <p style={{ opacity: 0.8, marginTop: 10 }}>Join the waitlist now. Go Pro whenever you&apos;re ready.</p>
+            <p style={{ opacity: 0.8, marginTop: 10 }}>Create your free account now. Go Pro whenever you&apos;re ready.</p>
             <Link href={SIGNUP_HREF} className="btn w" style={{ marginTop: 20 }}>{cta}</Link>
           </div>
           <Countdown label={false} />

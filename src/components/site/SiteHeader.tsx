@@ -29,7 +29,7 @@ function Strip() {
       <span className="dot" />
       <span className="long">Legal Mouse launches</span> <b>1 January 2027</b> ·{" "}
       <b>{p ? `${pad(p.d)}d ${pad(p.h)}h ${pad(p.m)}m ${pad(p.s)}s` : "--"}</b> <span className="long">to go</span> ·{" "}
-      <Link href="/waitlist">{WAITLIST_MODE ? "Join the waitlist" : "Get started"}</Link>
+      <Link href="/register">{WAITLIST_MODE ? "Join the waitlist" : "Get started"}</Link>
     </div>
   );
 }
@@ -78,7 +78,7 @@ export default function SiteHeader() {
                 {l.label}
               </Link>
             ))}
-            <Link href="/waitlist" className="lms-pill">
+            <Link href="/register" className="lms-pill">
               <i />
               {WAITLIST_MODE ? "Join waitlist" : "Sign up"}
             </Link>
@@ -117,8 +117,8 @@ export default function SiteHeader() {
           </div>
         </div>
         <nav>
-          {[{ href: "/", label: "Home" }, ...links, { href: "/waitlist", label: WAITLIST_MODE ? "Join the waitlist" : "Sign up" }].map((l, i) => (
-            <Link key={l.href} href={l.href} className={l.href === "/waitlist" ? "hl" : ""} style={{ transitionDelay: open ? `${0.08 + i * 0.07}s` : "0s" }}>
+          {[{ href: "/", label: "Home" }, ...links, { href: "/register", label: WAITLIST_MODE ? "Join the waitlist" : "Sign up" }].map((l, i) => (
+            <Link key={l.href} href={l.href} className={l.href === "/register" ? "hl" : ""} style={{ transitionDelay: open ? `${0.08 + i * 0.07}s` : "0s" }}>
               {l.label}
             </Link>
           ))}

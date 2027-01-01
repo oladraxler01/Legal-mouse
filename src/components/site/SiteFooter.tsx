@@ -12,7 +12,7 @@ export default function SiteFooter() {
         <Link href="/features">Features</Link>
         <Link href="/pricing">Pricing</Link>
         <Link href="/about">About</Link>
-        <Link href="/waitlist">Waitlist</Link>
+        <Link href="/register">Sign up</Link>
         <Link href="/install">Install the app</Link>
         <Link href="/terms">Terms</Link>
         <Link href="/privacy">Privacy</Link>

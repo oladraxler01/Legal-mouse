@@ -3,7 +3,7 @@ import { getAdminSupabase } from "@/lib/supabaseAdmin";
 import { matchSchool } from "@/lib/race";
 
 /**
- * Called the first time a student opens the installed app while signed in: they count as "joined"
+ * Called the first time a signed-in student opens Legal Mouse (browser or installed app): they count as "joined"
  * for their ambassador. The ambassador is the one whose link or code they used, or, if they used
  * none, the school's first ambassador, from the school they gave on the waitlist (matched by their email).
  */

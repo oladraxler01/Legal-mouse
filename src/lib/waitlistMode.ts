@@ -7,7 +7,8 @@ export const LAUNCH_AT_MS = Date.parse("2026-12-31T23:00:00Z");
 
 /** True while sign-up is invite-only. Checked on every request, so it switches off at launch by itself. */
 export function isWaitlistMode() {
-  return process.env.NEXT_PUBLIC_WAITLIST_MODE !== "off" && Date.now() < LAUNCH_AT_MS;
+  // Legal Mouse is open to everyone now: the waitlist is switched off for good.
+  return false;
 }
 
 // For button labels on pages built ahead of time. The proxy sends /waitlist to /register after launch,

@@ -23,9 +23,9 @@ const VALUES = [
   { icon: Smartphone, t: "Built for your phone", d: "Works on everyday phones and slow data, installs like an app, and keeps going when the network drops." },
 ];
 const ROAD = [
-  { c: "done", t: "Waitlist opens", d: "Students sign up early and invite classmates." },
+  { c: "done", t: "Early sign-ups", d: "Students sign up early and invite classmates." },
   { c: "done", t: "Ambassador testing", d: "Student ambassadors test every tool and tell us what to fix." },
-  { c: "now", t: "1 January 2027", d: "Doors open to everyone on the waitlist." },
+  { c: "now", t: "1 January 2027", d: "Legal Mouse opens to every law student." },
   { c: "", t: "Next", d: "Native apps, more courses and Law School tools." },
 ];
 const UNIS = ["UNILAG", "University of Ibadan", "OAU Ile-Ife", "UNN Nsukka", "ABU Zaria", "UNIBEN", "LASU", "Nigerian Law School", "UNIPORT", "BUK Kano", "UNIZIK", "UNILORIN"];
@@ -114,7 +114,7 @@ export default function AboutPage() {
 
       <section className="sec">
         <div className="kick rv"><Calendar /> The road so far</div>
-        <h2 className="h2 rv">From waitlist to launch day.</h2>
+        <h2 className="h2 rv">From idea to launch day.</h2>
         <div className="tl">
           <div className="line"><i /></div>
           {ROAD.map((r, i) => (
