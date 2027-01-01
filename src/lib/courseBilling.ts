@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { paystack } from "@/lib/svBilling";
-import { COURSE_SLUGS } from "@/lib/courses";
+import { COURSES, COURSE_SLUGS } from "@/lib/courses";
+import { sendReceipt } from "@/lib/receipt";
 import { coursePriceNgn } from "@/lib/courseAccess";
 
 /** Extra-course payments use their own reference prefix, so the one Paystack webhook can tell them apart. */
@@ -32,5 +33,12 @@ export async function creditCourseReference(admin: SupabaseClient, reference: st
     .from("student_courses")
     .insert({ user_id: meta.user_id, course: meta.course, source: "paid", reference, amount_kobo: v.data.amount });
   if (error && error.code !== "23505") return { ok: false as const, error: error.message };
+  if (!error) {
+    const name = COURSES.find((c) => c.slug === meta.course)?.name || "Extra course";
+    await sendReceipt(admin, {
+      userId: meta.user_id, item: `Extra course: ${name}`, amountKobo: v.data.amount, reference, openPath: "/courses",
+      whatYouGet: [`${name} added to your courses`, "Its notes, cases and videos in your Notes tab"],
+    });
+  }
   return { ok: true as const, course: meta.course, already: !!error };
 }

@@ -102,5 +102,7 @@ export async function creditPaystackReference(admin: SupabaseClient, reference: 
     return { ok: false as const, error: dup.message };
   }
   const expires = await grantSvAccess(admin, userId, kind, plan.months, "paystack", reference);
+  const { sendReceipt } = await import("@/lib/receipt");
+  await sendReceipt(admin, { userId, item: plan.name, amountKobo: v.data.amount, reference, expires, openPath: "/supervisor", whatYouGet: plan.features });
   return { ok: true as const, kind, expires };
 }

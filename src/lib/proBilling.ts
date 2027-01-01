@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { paystack } from "@/lib/svBilling";
 import { grantPro, proPlans, type ProPlanId } from "@/lib/pro";
+import { sendReceipt } from "@/lib/receipt";
 
 /** Pro payments use their own reference prefix, so the one Paystack webhook can tell them apart. */
 export const PRO_REF_PREFIX = "lmpro_";
@@ -40,5 +41,9 @@ export async function creditProReference(admin: SupabaseClient, reference: strin
     return { ok: false as const, error: dup.message };
   }
   const expires = await grantPro(admin, meta.user_id, plan.months, plan.id, "paystack", reference);
+  await sendReceipt(admin, {
+    userId: meta.user_id, item: plan.name, amountKobo: v.data.amount, reference, expires, openPath: "/pro",
+    whatYouGet: ["Unlimited AI assistant and document help", "Unlimited Moot Court Coach sessions", "Every Pro tool in Legal Mouse, for the whole plan"],
+  });
   return { ok: true as const, plan: plan.id, expires };
 }

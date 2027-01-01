@@ -121,6 +121,42 @@ export function accessInviteEmail(p: { name: string; link: string }) {
   };
 }
 
+/** Sent once after a payment is confirmed: what they paid and what they got. */
+export function paymentReceiptEmail(p: { name: string; item: string; amountNgn: number; reference: string; paidAt: string; expires?: string | null; whatYouGet: string[]; openPath: string }) {
+  const money = `&#8358;${p.amountNgn.toLocaleString("en-NG")}`;
+  const when = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" });
+  const row = (k: string, v: string) =>
+    `<tr><td style="${font}padding:9px 0;color:#6b6475;font-size:14px;border-bottom:1px solid #f0ebf5">${k}</td><td align="right" style="${font}padding:9px 0;color:#1f1b24;font-size:14px;font-weight:700;border-bottom:1px solid #f0ebf5">${v}</td></tr>`;
+  const body = `
+  <tr><td style="padding:36px 36px 8px">
+    <p style="${font}margin:0 0 6px;color:${PURPLE};font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Payment received</p>
+    <h1 style="${font}margin:0 0 14px;color:#1f1b24;font-size:28px;line-height:1.2;font-weight:800">Thank you, ${firstName(p.name)}! &#9989;</h1>
+    <p style="${font}margin:0 0 20px;color:#4a4453;font-size:15px;line-height:1.65">Your payment went through and <b>${esc(p.item)}</b> is now active on your account.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px">
+      ${row("Item", esc(p.item))}
+      ${row("Amount paid", money)}
+      ${row("Date", when(p.paidAt))}
+      ${p.expires ? row("Active until", when(p.expires)) : ""}
+      ${row("Reference", `<span style="font-family:monospace;font-size:12px">${esc(p.reference)}</span>`)}
+    </table>
+    <p style="${font}margin:0 0 10px;color:#1f1b24;font-size:16px;font-weight:700">What you get</p>
+    ${p.whatYouGet.map((t) => `<p style="${font}margin:0 0 8px;color:#4a4453;font-size:14px;line-height:1.5">&#10003;&nbsp; ${esc(t)}</p>`).join("")}
+    <div style="height:18px"></div>
+    ${button(`${SITE_URL}${p.openPath}`, "Open Legal Mouse")}
+  </td></tr>
+  <tr><td style="padding:22px 36px 30px">
+    <p style="${font}margin:0;color:#6b6475;font-size:13px;line-height:1.6">Keep this email as your receipt. Questions about this payment? Reply to this email with your reference number and we'll help.</p>
+  </td></tr>`;
+  return {
+    subject: `Your Legal Mouse receipt: ${p.item}`,
+    html: layout(`Payment received: ${p.item}, ${p.amountNgn.toLocaleString("en-NG")} naira.`, body, {
+      tag: "Receipt",
+      why: "You're receiving this because you made a payment on Legal Mouse.",
+    }),
+    text: `Thank you, ${(p.name || "").split(" ")[0] || "there"}!\n\nPayment received: ${p.item}\nAmount: NGN ${p.amountNgn.toLocaleString("en-NG")}\nDate: ${when(p.paidAt)}${p.expires ? `\nActive until: ${when(p.expires)}` : ""}\nReference: ${p.reference}\n\nWhat you get:\n${p.whatYouGet.map((t) => "- " + t).join("\n")}\n\nOpen Legal Mouse: ${SITE_URL}${p.openPath}\n\nKeep this email as your receipt. Questions? Reply with your reference number.\n\nThe Legal Mouse Team`,
+  };
+}
+
 /** Sent when an admin approves or adds a Campus Race ambassador. */
 export function raceAmbassadorEmail(p: { name: string; school: string; code: string; link: string; racePage: string; installPage: string; endsLabel: string; prizes: string[]; setupLink?: string }) {
   const share = `https://wa.me/?text=${encodeURIComponent(`Legal Mouse is the study app for Nigerian law students: summary notes, cases, statutes and an AI legal assistant. Join with my link: ${p.link}`)}`;
