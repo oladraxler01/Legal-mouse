@@ -128,7 +128,7 @@ export default function RacePage() {
         {me?.status !== "pending" && !raceEnded() && (
           <div className="px-4 mt-5">
             <button onClick={() => setApplying(true)} className="w-full h-12 rounded-xl bg-primary text-on-primary font-bold flex items-center justify-center gap-2 cursor-pointer">
-              <Megaphone className="w-4 h-4" /> Become your campus ambassador
+              <Megaphone className="w-4 h-4" /> Become an ambassador for your school
             </button>
           </div>
         )}

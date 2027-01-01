@@ -5,7 +5,7 @@ import { matchSchool } from "@/lib/race";
 /**
  * Called the first time a student opens the installed app while signed in: they count as "joined"
  * for their ambassador. The ambassador is the one whose link or code they used, or, if they used
- * none, the ambassador of the school they gave on the waitlist (matched by their email).
+ * none, the school's first ambassador, from the school they gave on the waitlist (matched by their email).
  */
 export async function POST(req: Request) {
   const user = await getSessionUser();
@@ -35,15 +35,16 @@ export async function POST(req: Request) {
   const school = matchSchool((w as { institution?: string | null } | null)?.institution);
   if (!school) return Response.json({ ok: true, counted: false });
   // Ambassadors' schools may be spelled differently ("Alhikmah University"), so match those too.
-  const { data: ambs } = await db.from("race_ambassadors").select("user_id, code, school, pre_race_waiting").eq("status", "approved");
-  const list = ((ambs || []) as { user_id: string; code: string; school: string; pre_race_waiting: number | null }[]).filter((a) => a.school === school || matchSchool(a.school) === school);
+  const { data: ambs } = await db.from("race_ambassadors").select("user_id, code, school, pre_race_waiting, approved_at").eq("status", "approved").order("approved_at", { ascending: true });
+  const list = ((ambs || []) as { user_id: string; code: string; school: string; pre_race_waiting: number | null; approved_at: string | null }[]).filter((a) => a.school === school || matchSchool(a.school) === school);
   if (!list.length) {
     // No ambassador for their school yet: keep them under the school until one is given it.
     await db.from("race_school_joins").upsert({ user_id: user.id, school, device_id: device, ip }, { onConflict: "user_id", ignoreDuplicates: true });
     return Response.json({ ok: true, counted: false, held: school });
   }
-  if (list.length !== 1 || list[0].user_id === user.id) return Response.json({ ok: true, counted: false });
-  const a = list[0];
+  // A school can have more than one ambassador. With no link used, the school's first ambassador gets the credit.
+  const a = list.find((x) => x.user_id !== user.id);
+  if (!a) return Response.json({ ok: true, counted: false });
   const ins = await db.from("race_referrals").insert({ user_id: user.id, ambassador_id: a.user_id, code: a.code, activated_at: now, device_id: device, ip });
   if (ins.error) return Response.json({ ok: true, counted: false });
   await db.from("race_school_joins").delete().eq("user_id", user.id);
