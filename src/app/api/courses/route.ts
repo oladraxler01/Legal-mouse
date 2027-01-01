@@ -1,6 +1,6 @@
 import { getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
 import { getAdminSupabase } from "@/lib/supabaseAdmin";
-import { paystackEnabled } from "@/lib/svBilling";
+import { paystackCheckoutOpen } from "@/lib/svBilling";
 import { coursePriceNgn, myCourses } from "@/lib/courseAccess";
 import { COURSE_SLUGS, FREE_COURSES } from "@/lib/courses";
 
@@ -11,7 +11,7 @@ export async function GET() {
   const user = await getSessionUser();
   if (!user) return unauthorizedResponse();
   const mine = await myCourses(user.id);
-  return Response.json({ ...mine, price: coursePriceNgn(), online: paystackEnabled() });
+  return Response.json({ ...mine, price: coursePriceNgn(), online: paystackCheckoutOpen() });
 }
 
 /** Saves the 5 courses picked for this session. They can't be changed until the school's new session. */

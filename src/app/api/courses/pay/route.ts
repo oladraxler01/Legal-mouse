@@ -1,6 +1,6 @@
 import { PAY_UNAVAILABLE } from "@/lib/payNotice";
 import { getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
-import { paystack, paystackEnabled } from "@/lib/svBilling";
+import { paystack, paystackCheckoutOpen } from "@/lib/svBilling";
 import { coursePriceNgn, myCourses } from "@/lib/courseAccess";
 import { courseBySlug } from "@/lib/courses";
 import { newCourseReference } from "@/lib/courseBilling";
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   const { course: slug } = (await req.json().catch(() => ({}))) as { course?: string };
   const course = typeof slug === "string" ? courseBySlug(slug) : undefined;
   if (!course) return Response.json({ error: "Choose a course." }, { status: 400 });
-  if (!paystackEnabled()) return Response.json({ error: PAY_UNAVAILABLE }, { status: 503 });
+  if (!paystackCheckoutOpen()) return Response.json({ error: PAY_UNAVAILABLE }, { status: 503 });
   if (!user.email) return Response.json({ error: "Your account needs an email address to pay." }, { status: 400 });
 
   const mine = await myCourses(user.id);

@@ -1,6 +1,6 @@
 import { PAY_UNAVAILABLE } from "@/lib/payNotice";
 import { getServerSupabase, getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
-import { paystack, paystackEnabled } from "@/lib/svBilling";
+import { paystack, paystackCheckoutOpen } from "@/lib/svBilling";
 import { proLimits, proPlans, usageFor, type ProPlanId } from "@/lib/pro";
 import { newProReference } from "@/lib/proBilling";
 
@@ -11,7 +11,7 @@ export async function GET() {
   const user = await getSessionUser();
   if (!user) return unauthorizedResponse();
   const { pro, usage } = await usageFor(await getServerSupabase(), user.id);
-  return Response.json({ plans: proPlans(), limits: proLimits(), online: paystackEnabled(), pro, usage });
+  return Response.json({ plans: proPlans(), limits: proLimits(), online: paystackCheckoutOpen(), pro, usage });
 }
 
 /** Starts a Paystack checkout for Pro and returns the payment page link. */
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   if (!user) return unauthorizedResponse();
   const { plan: id } = (await req.json().catch(() => ({}))) as { plan?: ProPlanId };
   if (id !== "monthly" && id !== "yearly") return Response.json({ error: "Choose a plan." }, { status: 400 });
-  if (!paystackEnabled()) return Response.json({ error: PAY_UNAVAILABLE }, { status: 503 });
+  if (!paystackCheckoutOpen()) return Response.json({ error: PAY_UNAVAILABLE }, { status: 503 });
   if (!user.email) return Response.json({ error: "Your account needs an email address to pay." }, { status: 400 });
 
   const plan = proPlans()[id];

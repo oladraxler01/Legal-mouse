@@ -1,6 +1,6 @@
 import { PAY_UNAVAILABLE } from "@/lib/payNotice";
 import { getServerSupabase, getSessionUser, unauthorizedResponse } from "@/lib/supabaseServer";
-import { paystack, paystackEnabled, svPlans, type SvPlanKind } from "@/lib/svBilling";
+import { paystack, paystackCheckoutOpen, svPlans, type SvPlanKind } from "@/lib/svBilling";
 
 export const runtime = "nodejs";
 
@@ -10,7 +10,7 @@ export async function GET() {
   if (!user) return unauthorizedResponse();
   const supabase = await getServerSupabase();
   const { data: access } = await supabase.from("sv_access").select("kind, expires_at, source").eq("user_id", user.id);
-  return Response.json({ plans: svPlans(), online: paystackEnabled(), access: access || [] });
+  return Response.json({ plans: svPlans(), online: paystackCheckoutOpen(), access: access || [] });
 }
 
 /** Starts a Paystack checkout for a plan and returns the payment page URL. */
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   if (!user) return unauthorizedResponse();
   const { kind } = (await req.json().catch(() => ({}))) as { kind?: SvPlanKind };
   if (kind !== "student" && kind !== "supervisor") return Response.json({ error: "Choose a plan." }, { status: 400 });
-  if (!paystackEnabled()) return Response.json({ error: PAY_UNAVAILABLE }, { status: 503 });
+  if (!paystackCheckoutOpen()) return Response.json({ error: PAY_UNAVAILABLE }, { status: 503 });
   if (!user.email) return Response.json({ error: "Your account needs an email address to pay." }, { status: 400 });
 
   if (kind === "supervisor") {
