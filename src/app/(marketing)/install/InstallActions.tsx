@@ -62,7 +62,7 @@ export default function InstallActions() {
             )}
             <li className="flex gap-2">
               <b className="text-primary">{android ? "2." : "1."}</b>
-              <span>In Chrome, tap the <EllipsisVertical className="inline h-4 w-4 align-[-3px]" aria-label="menu" /> menu at the top right.</span>
+              <span>In Chrome, tap the <EllipsisVertical className="inline h-4 w-4 align-[-3px]" aria-label="menu" /> menu (top right, or bottom right on some phones), then scroll down the menu.</span>
             </li>
             <li className="flex gap-2">
               <b className="text-primary">{android ? "3." : "2."}</b>
@@ -71,8 +71,8 @@ export default function InstallActions() {
           </ol>
           {android && (
             <p className="mt-3 rounded-xl bg-surface-container p-3 text-xs text-on-surface-variant">
-              <b className="text-on-surface">Tapped Install but no icon appeared?</b> On Tecno, Infinix, itel, Xiaomi and some other
-              phones, open <b>Settings → Apps → Chrome → Permissions</b> and allow <b>Home screen shortcuts</b>{" "}(or
+              <b className="text-on-surface">Tapped Install but no icon appeared?</b> On Redmi, Xiaomi, Tecno, Infinix, itel and some other
+              phones, open <b>Settings → Apps → Chrome → Permissions</b> (on Redmi/Xiaomi: <b>Other permissions</b>) and allow <b>Home screen shortcuts</b>{" "}(or
               &quot;Create desktop shortcuts&quot;). Then try again.
             </p>
           )}

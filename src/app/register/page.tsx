@@ -69,7 +69,8 @@ export default function RegisterPage() {
     } else if (data.session) {
       // Email verification is switched off in Supabase: they are signed in straight away.
       // Invited from the email: go back to /install so they add the app to their phone next.
-      window.location.href = new URLSearchParams(window.location.search).get("invite") ? "/install?ready=1" : "/dashboard";
+      // Step 2 of getting started: add the app to the phone (skip it if they're already in the installed app).
+      window.location.href = window.matchMedia("(display-mode: standalone)").matches ? "/dashboard" : "/install?ready=1";
     } else {
       setIsSuccess(true);
       setIsLoading(false);
